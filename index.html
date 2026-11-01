@@ -1357,9 +1357,8 @@ details.fold[open] > summary { margin-bottom: 10px; }
       </div>`;
     } else {
       const closed = CLOSED.has(p.status) || stageKey(p) === "encerrado";
-      const hint = FOLLOWUP_STAGES.has(stageKey(p)) ? "Projeto em acompanhamento: agende o próximo contato para ver como o cliente está." : closed ? "Projeto encerrado." : "Defina o que precisa ser feito e quando, por exemplo “entrar em contato em 7 dias”.";
-      top = `<div class="box next-empty"><strong>Nenhum próximo passo agendado</strong><p class="hint">${esc(hint)}</p>
-        <div><button class="btn primary" data-action="next-open">+ Agendar próximo passo</button></div></div>`;
+      const hint = closed ? "Projeto encerrado." : (FOLLOWUP_STAGES.has(stageKey(p)) ? "Projeto em acompanhamento: agende o próximo contato. " : "") + "Para agendar, use “Registrar atividade” e escolha uma data futura.";
+      top = `<div class="box next-empty"><strong>Nenhum próximo passo agendado</strong><p class="hint">${esc(hint)}</p></div>`;
     }
     return top;
   }
@@ -1604,7 +1603,6 @@ details.fold[open] > summary { margin-bottom: 10px; }
         <aside class="d-side">
           <div class="side-btns">
             <button class="btn primary reg-btn" data-action="reg-open">+ Registrar atividade</button>
-            <button class="btn reg-btn next-btn" data-action="next-open">+ Próximo passo</button>
           </div>
           ${journeySide(p)}
           ${contactSide(p)}
