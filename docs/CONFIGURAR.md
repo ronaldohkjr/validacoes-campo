@@ -187,3 +187,29 @@ Passe a senha nova para a pessoa e peça para ela trocar no menu com o nome dela
 
 ### Tirar o acesso de alguém
 **Authentication → Users**, clique nos três pontinhos ao lado da pessoa e escolha **Delete user**. Os registros que ela fez continuam no histórico.
+
+---
+
+## Parte 9: Botão "Equipe" (adicionar atendentes pelo app)
+
+O botão **Equipe** aparece só para administradores e permite cadastrar novos atendentes sem abrir o Supabase.
+
+> **Por que precisa de uma "função"?** Criar um login exige a chave secreta do Supabase, que **não pode** ficar no site. A função roda no servidor do Supabase, guarda essa chave e confere se quem pediu é administrador. Mesmo que alguém descubra o endereço da função, ela recusa quem não estiver na tabela de administradores.
+
+### 9.1 Marcar você como administrador
+1. **SQL Editor → New query**.
+2. Cole o conteúdo de [`supabase/004_admins.sql`](../supabase/004_admins.sql).
+3. Na **última linha**, troque `SEU-EMAIL@exemplo.com` pelo e-mail com que você entra no app.
+4. Clique em **Run**.
+
+### 9.2 Publicar a função `criar-atendente`
+1. No menu da esquerda, abra **Edge Functions**.
+2. Clique em **Deploy a new function** e escolha **Via Editor** (editor no navegador).
+3. Nome da função: `criar-atendente` (exatamente assim).
+4. Apague o código de exemplo, cole o conteúdo de [`supabase/functions/criar-atendente/index.ts`](../supabase/functions/criar-atendente/index.ts) e clique em **Deploy function**.
+5. Pronto: a função já recebe sozinha as chaves do projeto. Não é preciso configurar nada.
+
+### 9.3 Usar
+Recarregue o app. Ao lado do seu nome aparece o botão **Equipe**: preencha nome, e-mail e senha provisória (o app sugere uma) e clique em **Adicionar atendente**. Depois clique em **Copiar dados de acesso** e envie para a pessoa por WhatsApp ou e-mail.
+
+Para tornar outra pessoa administradora, rode a mesma linha de `insert` com o e-mail dela.

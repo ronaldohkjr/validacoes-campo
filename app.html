@@ -469,6 +469,10 @@ details.fold[open] > summary { margin-bottom: 10px; }
 .tl-next .nc-when .big { font-size: 28px; }
 .future-box { background: var(--info-soft); color: var(--ink); border-radius: 8px; padding: 9px 12px; font-size: 13px; }
 .sched-row select { flex: 0 0 160px; }
+.team-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.team-list li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 7px 0; border-top: 1px dashed var(--line); font-size: 13.5px; }
+.team-list li .mono { color: var(--muted); font-size: 12.5px; }
+.access { white-space: pre-wrap; font-family: var(--f-mono); font-size: 12.5px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 8px 0; overflow-wrap: anywhere; }
 .hist-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
 /* Register activity dialog */
@@ -544,6 +548,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
       <button data-action="view" data-v="agenda" aria-pressed="false">Agenda<span id="agenda-badge"></span></button>
     </div>
     <span class="saving" id="saving"></span>
+    <button class="btn sm" id="teamBtn" data-action="team-open" hidden>Equipe</button>
     <button class="btn sm ghost" id="userchip" data-action="user-menu" hidden></button>
     <button class="btn primary" data-action="new">+ Novo projeto</button>
   </header>
@@ -929,6 +934,8 @@ details.fold[open] > summary { margin-bottom: 10px; }
     confirmDelete: false,
     stagePanel: null,
     reg: null,
+    team: null,
+    isAdmin: false,
     openMachine: null,
     mDelAsk: null,
     att: [],
@@ -1648,7 +1655,69 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (d) state.reg.data = d.value || todayISO();
     if (t) state.reg.texto = t.value;
   }
-  function closeRegister() { state.reg = null; state.nextModal = null; clearAtt(); const m = $("#modal"); m.hidden = true; m.innerHTML = ""; }
+  function closeRegister() { state.reg = null; state.nextModal = null; state.team = null; clearAtt(); const m = $("#modal"); m.hidden = true; m.innerHTML = ""; }
+  /* ---------- Team (admin only): add attendants. The server function checks the caller is an admin. ---------- */
+  const SITE_URL = "https://ronaldohkjr.github.io/validacoes-campo/";
+  function genPassword() {
+    const a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    const r = new Uint32Array(10); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(r) : r.forEach((_, i) => { r[i] = Math.random() * 1e9; });
+    return Array.from(r, (x) => a[x % a.length]).join("");
+  }
+  async function openTeam() {
+    if (!sbClient || !state.isAdmin) return;
+    if (state.reg) closeRegister();
+    state.team = { list: null, created: null };
+    renderTeam();
+    const { data } = await sbClient.from("profiles").select("id,nome,email").order("nome");
+    if (state.team) { state.team.list = data || []; renderTeam(); }
+  }
+  function renderTeam() {
+    const m = $("#modal"); const t = state.team; if (!t) return;
+    const keep = { nome: ($("#tm-nome") || {}).value || "", email: ($("#tm-email") || {}).value || "", senha: ($("#tm-senha") || {}).value || genPassword() };
+    const access = t.created ? `Acesso ao app Validações de Campo\n${SITE_URL}\nE-mail: ${t.created.email}\nSenha provisória: ${t.created.senha}\n(Depois de entrar, troque a senha clicando no seu nome, no canto de cima.)` : "";
+    m.innerHTML = `<div class="modal-bg" data-action="reg-bg">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tm-h">
+        <div class="modal-h"><div><h2 id="tm-h">Equipe</h2><div class="hint">Só você vê esta tela.</div></div><button class="icon-btn" data-action="reg-close" aria-label="Fechar">✕</button></div>
+        <div class="q"><span class="qn">+</span>Adicionar atendente</div>
+        <div class="grid">
+          <label for="tm-nome">Nome<input class="field-in" id="tm-nome" value="${esc(t.created ? "" : keep.nome)}" placeholder="Ex.: João Silva"></label>
+          <label for="tm-email">E-mail<input class="field-in" id="tm-email" type="email" value="${esc(t.created ? "" : keep.email)}" placeholder="joao@empresa.com"></label>
+          <label for="tm-senha">Senha provisória<span class="row2"><input class="field-in mono" id="tm-senha" value="${esc(t.created ? genPassword() : keep.senha)}"><button type="button" class="btn sm" data-action="team-gen" style="flex:0 0 auto">Gerar outra</button></span></label>
+        </div>
+        ${t.created ? `<div class="future-box"><b>${esc(t.created.nome || t.created.email)}</b> foi adicionado. Envie os dados de acesso para a pessoa:
+          <pre class="access" id="tm-access">${esc(access)}</pre>
+          <button class="btn sm" data-action="team-copy">Copiar dados de acesso</button></div>` : ""}
+        <div class="modal-f"><span class="modal-err" id="modal-err" role="alert"></span><button class="btn ghost" data-action="reg-close">Fechar</button><button class="btn primary" data-action="team-add" id="tm-btn">Adicionar atendente</button></div>
+        <div class="sec-sub">Quem tem acesso</div>
+        ${t.list === null ? `<p class="hint">Carregando…</p>` : `<ul class="team-list">${t.list.map((u) => `<li><b>${esc(u.nome || "Sem nome")}</b><span class="mono">${esc(u.email || "")}</span>${u.id === state.myId ? `<span class="pill st-andamento">você</span>` : ""}</li>`).join("")}</ul>`}
+      </div></div>`;
+    m.hidden = false;
+  }
+  async function addAttendant() {
+    const nome = $("#tm-nome").value.trim(), email = $("#tm-email").value.trim().toLowerCase(), senha = $("#tm-senha").value.trim();
+    if (!nome) { toast("Escreva o nome."); $("#tm-nome").focus(); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("Escreva um e-mail válido."); $("#tm-email").focus(); return; }
+    if (senha.length < 8) { toast("A senha precisa ter pelo menos 8 caracteres."); $("#tm-senha").focus(); return; }
+    const btn = $("#tm-btn"); btn.disabled = true; btn.textContent = "Adicionando…";
+    let msg = "";
+    try {
+      const { data, error } = await sbClient.functions.invoke("criar-atendente", { body: { nome, email, senha } });
+      if (error) {
+        let body = null;
+        try { body = error.context && typeof error.context.json === "function" ? await error.context.json() : null; } catch (e) { body = null; }
+        const st = error.context && error.context.status;
+        msg = (body && body.error) || (st === 404 || /fetch|Failed to send/i.test(error.message || "") ? "Falta publicar a função “criar-atendente” no Supabase (veja docs/CONFIGURAR.md, parte 9)." : "Não foi possível adicionar: " + (error.message || "erro desconhecido"));
+      } else if (data && data.error) msg = data.error;
+    } catch (e) { msg = "Não foi possível adicionar. Verifique a conexão."; }
+    if (msg) { btn.disabled = false; btn.textContent = "Adicionar atendente"; toast(msg); return; }
+    state.team.created = { nome, email, senha };
+    const { data: list } = await sbClient.from("profiles").select("id,nome,email").order("nome");
+    state.team.list = list || state.team.list;
+    renderTeam();
+    toast(`${nome} adicionado.`);
+    const me = $("#modal-err"); if (me) me.textContent = "";
+  }
+
   const REG_DAYS = [{ n: -1, l: "Ontem" }, { n: 0, l: "Hoje" }, { n: 1, l: "Amanhã" }, { n: 7, l: "Em 7 dias" }, { n: 15, l: "Em 15 dias" }, { n: 30, l: "Em 30 dias" }];
   function renderRegister() {
     const m = $("#modal");
@@ -1874,6 +1943,14 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (state.readOnly && WRITE_ACTIONS.has(a)) return;
 
     if (a === "user-menu") { toggleUserMenu(); return; }
+    if (a === "team-open") { openTeam(); return; }
+    if (a === "team-add") { addAttendant(); return; }
+    if (a === "team-gen") { const f = $("#tm-senha"); if (f) f.value = genPassword(); return; }
+    if (a === "team-copy") {
+      const txt = ($("#tm-access") || {}).textContent || "";
+      try { navigator.clipboard.writeText(txt).then(() => toast("Dados de acesso copiados."), () => fallbackCopy(txt)); } catch (e) { fallbackCopy(txt); }
+      return;
+    }
     if (a === "um-name") { saveMyName(); return; }
     if (a === "um-pass") { saveMyPassword(); return; }
     if (a === "um-logout") { if (sbClient) sbClient.auth.signOut().finally(() => location.reload()); return; }
@@ -2152,6 +2229,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     }
   });
   document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && state.team) { closeRegister(); return; }
     if (ev.key === "Escape" && (state.reg || state.nextModal)) {
       const typed = ($("#reg-text") && $("#reg-text").value.trim()) || (state.att || []).some((a) => a.file);
       if (typed) toast("Use Cancelar para descartar ou Salvar para guardar."); else closeRegister();
@@ -2328,6 +2406,11 @@ details.fold[open] > summary { margin-bottom: 10px; }
     const { data: prof } = await sbClient.from("profiles").select("nome").eq("id", uid).maybeSingle();
     myName = (prof && prof.nome) || (session.user.email || "").split("@")[0];
     const chip = $("#userchip"); chip.textContent = myName + " ▾"; chip.hidden = false;
+    try {
+      const { data: adm } = await sbClient.from("admins").select("user_id").eq("user_id", uid).maybeSingle();
+      state.isAdmin = !!adm;
+    } catch (e) { state.isAdmin = false; }
+    $("#teamBtn").hidden = !state.isAdmin;
     sbClient.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") location.reload(); });
     store = supaStore(sbClient, uid);
     store.subscribe(onSnapshot);

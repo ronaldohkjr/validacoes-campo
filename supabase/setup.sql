@@ -114,3 +114,13 @@ create policy "equipe ve anexos" on storage.objects for select to authenticated 
 create policy "equipe envia anexos" on storage.objects for insert to authenticated with check (bucket_id = 'anexos');
 create policy "equipe troca anexos" on storage.objects for update to authenticated using (bucket_id = 'anexos') with check (bucket_id = 'anexos');
 create policy "equipe apaga anexos" on storage.objects for delete to authenticated using (bucket_id = 'anexos');
+
+-- Administradores: quem pode adicionar atendentes pelo botão "Equipe".
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users(id) on delete cascade
+);
+alter table public.admins enable row level security;
+drop policy if exists "cada um ve se e admin" on public.admins;
+create policy "cada um ve se e admin" on public.admins for select to authenticated using (user_id = auth.uid());
+-- Troque o e-mail abaixo pelo seu e rode:
+-- insert into public.admins (user_id) select id from auth.users where email = 'SEU-EMAIL@exemplo.com' on conflict do nothing;
