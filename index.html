@@ -667,7 +667,6 @@ details.fold[open] > summary { margin-bottom: 10px; }
   const FIELDS = {
     homologacao: [
       { k: "cliente", l: "Cliente" },
-      { k: "fazenda", l: "Fazenda / unidade" },
       { k: "cidade", l: "Cidade / UF" },
       { k: "contato", l: "Contato no cliente" },
       { k: "contatoTel", l: "Telefone / WhatsApp", mono: true },
@@ -735,7 +734,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     homologacao: {
       nome: "Máquinas", um: "máquina", ums: "máquinas", add: "+ Adicionar máquina",
       sit: [{ v: "aguardando", l: "Aguardando instalação", lp: "aguardando instalação" }, { v: "instalada", l: "Instalada", lp: "instaladas" }, { v: "homologada", l: "Homologada", lp: "homologadas" }, { v: "entregue", l: "Entregue / treinada", lp: "entregues / treinadas" }, { v: "problema", l: "Com problema", lp: "com problema" }],
-      fields: [{ k: "fabricante", l: "Fabricante" }, { k: "modelo", l: "Modelo" }, { k: "ano", l: "Ano", mono: true }, { k: "serie", l: "Nº de série / chassi", mono: true }, { k: "produto", l: "Nosso produto / kit" }, { k: "versaoSw", l: "Versão de software", mono: true }, { k: "versaoHw", l: "Revisão de hardware", mono: true }, { k: "obs", l: "Observações", t: "area", wide: true }],
+      fields: [{ k: "fazenda", l: "Fazenda / unidade" }, { k: "fabricante", l: "Fabricante" }, { k: "modelo", l: "Modelo" }, { k: "ano", l: "Ano", mono: true }, { k: "serie", l: "Nº de série / chassi", mono: true }, { k: "produto", l: "Nosso produto / kit" }, { k: "versaoSw", l: "Versão de software", mono: true }, { k: "versaoHw", l: "Revisão de hardware", mono: true }, { k: "obs", l: "Observações", t: "area", wide: true }],
     },
     validacao: {
       nome: "Unidades de teste", um: "unidade", ums: "unidades", add: "+ Adicionar unidade",
@@ -756,9 +755,15 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (!legacyHom && !(p.checklist || []).length) return [];
     // older projects: the single machine kept in the project fields becomes machine 1
     return [p.tipo === "homologacao"
-      ? { id: "m1", fabricante: p.maqFabricante || "", modelo: p.maqModelo || "", ano: p.maqAno || "", serie: p.maqSerie || "", produto: p.produto || "", versaoSw: p.versaoSw || "", versaoHw: p.versaoHw || "", situacao: legacySit(p), checklist: p.checklist || [] }
+      ? { id: "m1", fazenda: p.fazenda || "", fabricante: p.maqFabricante || "", modelo: p.maqModelo || "", ano: p.maqAno || "", serie: p.maqSerie || "", produto: p.produto || "", versaoSw: p.versaoSw || "", versaoHw: p.versaoHw || "", situacao: legacySit(p), checklist: p.checklist || [] }
       : { id: "m1", nome: "Unidade 1", serie: "", versaoHw: p.versaoHw || "", local: p.ambiente || "", situacao: "testando", checklist: p.checklist || [] }];
   }
+  // farm used to be a project field; machines without their own farm show the project's
+  function mval(p, m, k) {
+    if (k === "fazenda" && (m.fazenda === undefined || m.fazenda === null) && p.fazenda) return p.fazenda;
+    return m[k] == null ? "" : m[k];
+  }
+  const farmsOf = (p) => Array.from(new Set(machinesOf(p).map((m) => mval(p, m, "fazenda")).filter(Boolean)));
   function ensureMachines(p) { if (!Array.isArray(p.maquinas)) p.maquinas = clone(machinesOf(p)); return p.maquinas; }
   function getMachine(p, mid) { return ensureMachines(p).find((m) => m.id === mid) || null; }
   function machineLabel(p, m, i) {
@@ -798,7 +803,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
   const nextOf = (p) => (p.proximo && p.proximo.texto ? p.proximo : null);
   function dueClass(iso) { const d = daysFrom(iso); return d === null ? "" : d < 0 ? "late" : d === 0 ? "today" : ""; }
   function defaultNextText(p, tipo) {
-    const where = p.fazenda || p.cliente || "cliente";
+    const where = farmsOf(p)[0] || p.cliente || "cliente";
     if (tipo === "visita") return `Visita em ${where}`;
     if (tipo === "instalacao") return `Instalação em ${where}`;
     if (tipo === "suporte") return `Suporte em ${where}`;
@@ -1237,7 +1242,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
       .filter((p) => f.status === "todos" || (f.status === "ativos" ? !CLOSED.has(p.status) : p.status === f.status))
       .filter((p) => {
         if (!q) return true;
-        const hay = [p.titulo, p.cliente, p.fazenda, p.cidade, p.contato, p.produto, p.versaoSw, p.versaoHw, p.release, p.engenharia]
+        const hay = [p.titulo, p.cliente, p.fazenda, farmsOf(p).join(" "), p.cidade, p.contato, p.produto, p.versaoSw, p.versaoHw, p.release, p.engenharia]
           .concat(...machinesOf(p).map((m) => [m.fabricante, m.modelo, m.ano, m.serie, m.produto, m.versaoSw, m.versaoHw, m.nome, m.local])).join(" ").toLowerCase();
         return hay.includes(q);
       })
@@ -1432,13 +1437,13 @@ details.fold[open] > summary { margin-bottom: 10px; }
     const list = ms.map((m, i) => {
       const open = state.openMachine === m.id;
       const c = countList(m.checklist);
-      const sub = (p.tipo === "homologacao" ? [m.serie && "Série " + m.serie, m.produto, m.versaoSw && "SW " + m.versaoSw] : [m.serie && "Série " + m.serie, m.versaoHw && "HW " + m.versaoHw, m.local]).filter(Boolean).join(" · ");
+      const sub = (p.tipo === "homologacao" ? [mval(p, m, "fazenda"), m.serie && "Série " + m.serie, m.produto, m.versaoSw && "SW " + m.versaoSw] : [m.serie && "Série " + m.serie, m.versaoHw && "HW " + m.versaoHw, m.local]).filter(Boolean).join(" · ");
       const w = (n) => (c.total ? ((n / c.total) * 100).toFixed(1) : 0) + "%";
       const nAct = machineEntries(p, m.id).length;
       let body = "";
       if (open) {
         const fields = cfg.fields.map((f) => {
-          const v = m[f.k] == null ? "" : m[f.k];
+          const v = mval(p, m, f.k);
           const idf = "mf-" + m.id + "-" + f.k;
           if (f.t === "area") return `<label class="wide" for="${idf}">${f.l}<textarea class="field-in" id="${idf}" data-mfield="${f.k}" data-mid="${esc(m.id)}">${esc(v)}</textarea></label>`;
           return `<label for="${idf}">${f.l}<input class="field-in ${f.mono ? "mono" : ""}" id="${idf}" data-mfield="${f.k}" data-mid="${esc(m.id)}" value="${esc(v)}"></label>`;
@@ -1539,7 +1544,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
 
   function contactSide(p) {
     const rows = p.tipo === "homologacao"
-      ? [["Cliente", p.cliente], ["Fazenda", p.fazenda], ["Cidade", p.cidade], ["Contato", p.contato], ["Telefone", p.contatoTel, true]]
+      ? [["Cliente", p.cliente], [farmsOf(p).length > 1 ? "Fazendas" : "Fazenda", farmsOf(p).join(", ")], ["Cidade", p.cidade], ["Contato", p.contato], ["Telefone", p.contatoTel, true]]
       : [["Produto", p.produto], ["Versão", p.versaoSw, true], ["Hardware", p.versaoHw, true], ["Engenharia", p.engenharia], ["Release", p.release, true], ["Ambiente", p.ambiente]];
     const filled = rows.filter((r) => r[1]);
     return `<section class="side-box">
@@ -2127,6 +2132,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (a === "m-add") {
       const ms = ensureMachines(p);
       const m = { id: rid(), situacao: "aguardando", checklist: makeChecklist(p.tipo), criado: todayISO() };
+      if (p.tipo === "homologacao") { const last = ms[ms.length - 1]; const farm = last ? mval(p, last, "fazenda") : (p.fazenda || ""); if (farm) m.fazenda = farm; }
       if (p.tipo === "validacao") m.nome = `Unidade ${ms.length + 1}`;
       ms.push(m);
       state.tab = "maquinas"; state.openMachine = m.id;
