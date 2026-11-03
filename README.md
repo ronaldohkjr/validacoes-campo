@@ -55,3 +55,7 @@ Cada projeto é uma linha da tabela `projects` (campo `data`, JSON) no Supabase,
 - `diario[]`: `{data, tipo, texto, autor}`
 - `maquinas[]`: `{fabricante, modelo, ano, serie, produto, versaoSw, versaoHw, situacao, checklist[]}` (em validação: `{nome, serie, versaoHw, local, situacao, checklist[]}`)
 - `checklist[]` (de cada máquina): `{grupo, texto, status: "pendente" | "ok" | "falha" | "na", nota}`
+
+## Desenvolvimento com IA
+
+`AGENTS.md` (Codex) e `CLAUDE.md` (Claude) explicam o projeto para quem programa com IA. Os dois têm o mesmo conteúdo e devem ser atualizados juntos.
