@@ -74,6 +74,7 @@ button { cursor: pointer; }
 .btn:hover { border-color: var(--muted); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 .btn.primary:hover { filter: brightness(1.08); }
+.btn:disabled, .btn:disabled:hover { opacity: .45; cursor: not-allowed; filter: none; }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .btn.ghost:hover { color: var(--ink); border-color: var(--line); }
 .btn.danger { color: var(--fail); }
@@ -373,6 +374,17 @@ details.fold[open] > summary { margin-bottom: 10px; }
 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 6px; font-size: 13px; z-index: 50; max-width: calc(100% - 32px); }
 .saving { font-size: 12px; color: var(--muted); }
+.saving.ok::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+.saving.err { color: var(--fail); font-weight: 600; }
+
+/* Save bar for data forms */
+.savebar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+.savebar .sb-msg { flex: 1; font-size: 13px; color: var(--muted); }
+.savebar.dirty .sb-msg { color: var(--pend); font-weight: 600; }
+.savebar:not(.dirty) .sb-msg::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+.savebar.flash { animation: sbflash .9s ease 2; }
+@keyframes sbflash { 50% { background: var(--pend-soft); } }
+@media (prefers-reduced-motion: reduce) { .savebar.flash { animation: none; outline: 2px solid var(--pend); } }
 
 /* Project page: side column (journey, client) + main column (tabs) */
 .d-grid { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -944,6 +956,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     confirmDelete: false,
     stagePanel: null,
     reg: null,
+    draft: null,
     team: null,
     isAdmin: false,
     openMachine: null,
@@ -1025,7 +1038,14 @@ details.fold[open] > summary { margin-bottom: 10px; }
   const saves = {};
   function saver(id) { return saves[id] || (saves[id] = { timer: null, chain: Promise.resolve(), inflight: 0, fields: new Set(), isNew: false }); }
   function busy(id) { const s = saves[id]; return !!s && (s.timer !== null || s.inflight > 0); }
-  function updateSaving() { $("#saving").textContent = Object.keys(saves).some(busy) ? "Salvando…" : ""; }
+  let lastSavedAt = 0, saveFailed = false;
+  function updateSaving() {
+    const el = $("#saving");
+    const isBusy = Object.keys(saves).some(busy);
+    el.classList.toggle("err", !isBusy && saveFailed);
+    el.classList.toggle("ok", !isBusy && !saveFailed && !!lastSavedAt);
+    el.textContent = isBusy ? "Salvando…" : saveFailed ? "Não salvo — verifique a conexão" : lastSavedAt ? "Salvo às " + new Date(lastSavedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+  }
   function scheduleSave(id, delay) {
     const s = saver(id);
     clearTimeout(s.timer);
@@ -1053,7 +1073,9 @@ details.fold[open] > summary { margin-bottom: 10px; }
     s.inflight++;
     s.chain = s.chain
       .then(op)
+      .then(() => { lastSavedAt = Date.now(); saveFailed = false; })
       .catch((e) => {
+        saveFailed = true;
         const code = e && e.code;
         if (code === "not_found" || (code === "invalid_argument" && state.canWrite === true)) toast("Este projeto foi excluído por outra pessoa.");
         else if (code === "invalid_argument") { setReadOnly(true); toast("Você não tem permissão para editar."); }
@@ -1085,6 +1107,56 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (!$("#detail").contains(document.activeElement)) renderDetail();
     if (state.view === "agenda" && !$("#agenda").contains(document.activeElement)) renderAgenda();
   }
+
+  /* ---------- Data forms with an explicit Save button (Dados tab and each machine's data) ---------- */
+  // state.draft = { pid, key: "dados" | "m:<machine id>", values: {field: value} } holds typed changes until Salvar
+  const draftFor = (pid, key) => (state.draft && state.draft.pid === pid && state.draft.key === key ? state.draft : null);
+  const isDirty = () => !!(state.draft && Object.keys(state.draft.values).length);
+  function saveBar(pid, key) {
+    const d = draftFor(pid, key); const dirty = !!(d && Object.keys(d.values).length);
+    return `<div class="savebar ${dirty ? "dirty" : ""}" data-sb="${esc(key)}">
+      <span class="sb-msg">${dirty ? "Alterações não salvas" : "Tudo salvo"}</span>
+      <button class="btn ghost" data-action="draft-cancel" ${dirty ? "" : "hidden"}>Descartar</button>
+      <button class="btn primary" data-action="draft-save" data-key="${esc(key)}" ${dirty ? "" : "disabled"}>Salvar</button>
+    </div>`;
+  }
+  function refreshSaveBar(key) {
+    const bar = document.querySelector(`.savebar[data-sb="${CSS.escape(key)}"]`); if (!bar) return;
+    const d = draftFor(state.selectedId, key); const dirty = !!(d && Object.keys(d.values).length);
+    bar.classList.toggle("dirty", dirty);
+    bar.querySelector(".sb-msg").textContent = dirty ? "Alterações não salvas" : "Tudo salvo";
+    bar.querySelector('[data-action="draft-cancel"]').hidden = !dirty;
+    bar.querySelector('[data-action="draft-save"]').disabled = !dirty;
+  }
+  function setDraft(pid, key, field, value) {
+    if (!state.draft || state.draft.pid !== pid || state.draft.key !== key) state.draft = { pid, key, values: {} };
+    state.draft.values[field] = value;
+    refreshSaveBar(key);
+  }
+  function saveDraft() {
+    const d = state.draft; if (!d) return;
+    const p = state.projects.get(d.pid); if (!p) { state.draft = null; return; }
+    const vals = d.values;
+    if (d.key === "dados") {
+      Object.keys(vals).forEach((k) => { p[k] = vals[k]; });
+      state.draft = null;
+      changed(d.pid, Object.keys(vals), { now: true, detail: true });
+    } else {
+      const m = getMachine(p, d.key.slice(2)); if (!m) { state.draft = null; return; }
+      Object.keys(vals).forEach((k) => { m[k] = vals[k]; });
+      state.draft = null;
+      changed(d.pid, ["maquinas"], { now: true, detail: true });
+    }
+    toast("Alterações salvas.");
+  }
+  function guardDraft() {
+    if (!isDirty()) return false;
+    const bar = document.querySelector(`.savebar[data-sb="${CSS.escape(state.draft.key)}"]`);
+    if (bar) { bar.classList.remove("flash"); void bar.offsetWidth; bar.classList.add("flash"); bar.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    toast("Você tem alterações não salvas. Clique em Salvar ou Descartar.");
+    return true;
+  }
+  window.addEventListener("beforeunload", (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
 
   /* ---------- Automation: activities move the journey and machine status forward ---------- */
   // activity type -> journey stage it completes (the journey moves to the stage after it)
@@ -1438,7 +1510,8 @@ details.fold[open] > summary { margin-bottom: 10px; }
       let body = "";
       if (open) {
         const fields = cfg.fields.map((f) => {
-          const v = mval(p, m, f.k);
+          const md = draftFor(state.selectedId, "m:" + m.id);
+          const v = md && f.k in md.values ? md.values[f.k] : mval(p, m, f.k);
           const idf = "mf-" + m.id + "-" + f.k;
           if (f.t === "area") return `<label class="wide" for="${idf}">${f.l}<textarea class="field-in" id="${idf}" data-mfield="${f.k}" data-mid="${esc(m.id)}">${esc(v)}</textarea></label>`;
           return `<label for="${idf}">${f.l}<input class="field-in ${f.mono ? "mono" : ""}" id="${idf}" data-mfield="${f.k}" data-mid="${esc(m.id)}" value="${esc(v)}"></label>`;
@@ -1454,6 +1527,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
           ${state.mDelAsk === m.id ? `<div class="confirm">Remover “${esc(machineLabel(p, m, i))}” e o checklist dela? As atividades continuam no histórico do cliente. <button class="btn sm danger" data-action="m-del-yes" data-mid="${esc(m.id)}">Sim, remover</button><button class="btn sm ghost" data-action="m-del-no">Cancelar</button></div>` : ""}
           <div class="sec-sub">Dados</div>
           <div class="grid">${fields}</div>
+          ${saveBar(state.selectedId, "m:" + m.id)}
           <div class="sec-sub">Checklist</div>
           ${checklistHtml(p, m)}
           <div class="sec-sub">Atividades nesta ${cfg.um}</div>
@@ -1477,13 +1551,15 @@ details.fold[open] > summary { margin-bottom: 10px; }
   }
 
   function tabDados(p) {
+    const d = draftFor(p.id || state.selectedId, "dados");
     const fields = (FIELDS[p.tipo] || []).map((f) => {
-      const v = p[f.k] == null ? "" : p[f.k];
+      const raw = d && f.k in d.values ? d.values[f.k] : p[f.k];
+      const v = raw == null ? "" : raw;
       const idf = "fd-" + f.k;
       if (f.t === "area") return `<label class="wide" for="${idf}">${f.l}<textarea class="field-in" id="${idf}" data-field="${f.k}">${esc(v)}</textarea></label>`;
-      return `<label for="${idf}">${f.l}<input class="field-in ${f.mono ? "mono" : ""}" id="${idf}" data-field="${f.k}" type="${f.t === "date" ? "date" : f.t === "number" ? "number" : "text"}" value="${esc(v)}"></label>`;
+      return `<label for="${idf}">${f.l}<input class="field-in ${f.mono ? "mono" : ""}" id="${idf}" data-field="${f.k}" data-draft="dados" type="${f.t === "date" ? "date" : f.t === "number" ? "number" : "text"}" value="${esc(v)}"></label>`;
     }).join("");
-    return `<div class="grid">${fields}</div>`;
+    return `<div class="grid">${fields.replace(/data-field="([^"]+)">/g, 'data-field="$1" data-draft="dados">')}</div>${saveBar(state.selectedId, "dados")}`;
   }
 
   function journeySide(p) {
@@ -1951,6 +2027,14 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (!b) return;
     const a = b.dataset.action;
     if (state.readOnly && WRITE_ACTIONS.has(a)) return;
+    if (a === "draft-save") { saveDraft(); return; }
+    if (a === "draft-cancel") { state.draft = null; renderDetail(); toast("Alterações descartadas."); return; }
+    const LEAVE = new Set(["back", "select", "open", "view", "tab", "m-toggle", "m-goto", "m-add", "new", "team-open", "reg-open", "next-open", "stage", "m-del-ask"]);
+    if (LEAVE.has(a) && isDirty()) {
+      const sameMachine = (a === "m-toggle" || a === "m-goto") && state.draft.key === "m:" + b.dataset.mid && state.openMachine !== b.dataset.mid;
+      const sameTab = a === "tab" && ((b.dataset.v === "dados" && state.draft.key === "dados") || (b.dataset.v === "maquinas" && state.draft.key.startsWith("m:")));
+      if (!sameMachine && !sameTab && guardDraft()) return;
+    }
 
     if (a === "user-menu") { toggleUserMenu(); return; }
     if (a === "team-open") { openTeam(); return; }
@@ -2178,6 +2262,10 @@ details.fold[open] > summary { margin-bottom: 10px; }
     }
     const id = state.selectedId; const p = id && state.projects.get(id);
     if (!p) return;
+    if (t.dataset.field && t.dataset.draft) {
+      setDraft(id, "dados", t.dataset.field, t.type === "number" ? (t.value === "" ? "" : Number(t.value)) : t.value);
+      return;
+    }
     if (t.dataset.field && t.tagName !== "SELECT") {
       p[t.dataset.field] = t.type === "number" ? (t.value === "" ? "" : Number(t.value)) : t.value;
       changed(id, [t.dataset.field]);
@@ -2189,10 +2277,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
       it.nota = t.value; changed(id, ["maquinas"]);
       return;
     }
-    if (t.dataset.mfield) {
-      const m = getMachine(p, t.dataset.mid); if (!m) return;
-      m[t.dataset.mfield] = t.value; changed(id, ["maquinas"]);
-    }
+    if (t.dataset.mfield) { setDraft(id, "m:" + t.dataset.mid, t.dataset.mfield, t.value); }
   });
   async function handleCoverFile(id, file) {
     if (!file || !/^image\//.test(file.type)) { toast("Escolha um arquivo de imagem (JPG, PNG…)."); return; }
