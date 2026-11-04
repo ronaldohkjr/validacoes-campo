@@ -503,8 +503,13 @@ details.fold[open] > summary { margin-bottom: 10px; }
 .auth-card label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .auth-card .err { color: var(--fail); font-size: 13px; min-height: 1em; }
 .auth-card .btn { justify-content: center; padding: 9px 12px; }
-.usermenu { display: flex; gap: 10px 16px; flex-wrap: wrap; align-items: flex-end; }
-.usermenu label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); flex: 1 1 200px; }
+.usermenu { align-self: flex-end; width: min(420px, 100%); gap: 12px; }
+.usermenu .um-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.usermenu .um-h b { font-size: 15px; }
+.usermenu .um-row { display: flex; gap: 8px; align-items: flex-end; }
+.usermenu label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); flex: 1 1 auto; min-width: 0; }
+.usermenu .um-row .btn { flex: 0 0 auto; }
+.usermenu .um-foot { display: flex; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 10px; }
 
 @media (max-width: 900px) {
   .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -2375,11 +2380,12 @@ details.fold[open] > summary { margin-bottom: 10px; }
   function toggleUserMenu() {
     const m = $("#usermenu");
     if (!m.hidden) { m.hidden = true; return; }
-    m.innerHTML = `<label for="um-nome">Seu nome (aparece nos registros)<input class="field-in" id="um-nome" value="${esc(myName)}"></label>
-      <button class="btn" data-action="um-name">Salvar nome</button>
-      <label for="um-senha">Nova senha (mínimo 8 caracteres)<input class="field-in" id="um-senha" type="password" autocomplete="new-password"></label>
-      <button class="btn" data-action="um-pass">Trocar senha</button>
-      <button class="btn ghost danger" data-action="um-logout">Sair</button>`;
+    m.innerHTML = `<div class="um-h"><b>Sua conta</b><button class="icon-btn" data-action="user-menu" aria-label="Fechar">✕</button></div>
+      <div class="um-row"><label for="um-nome">Seu nome (aparece nos registros)<input class="field-in" id="um-nome" value="${esc(myName)}"></label>
+      <button class="btn" data-action="um-name">Salvar</button></div>
+      <div class="um-row"><label for="um-senha">Nova senha (mínimo 8 caracteres)<input class="field-in" id="um-senha" type="password" autocomplete="new-password"></label>
+      <button class="btn" data-action="um-pass">Trocar senha</button></div>
+      <div class="um-foot"><button class="btn ghost danger" data-action="um-logout">Sair da conta</button></div>`;
     m.hidden = false;
   }
   async function saveMyName() {
