@@ -51,7 +51,7 @@ Cada projeto é um documento JSON na coleção/tabela `projects` (no Supabase: c
 - Dados do cliente (`cliente`, `cidade`, `contato`, `contatoTel`…) ou da versão (`produto`, `versaoSw`, `engenharia`…), definidos em `FIELDS`
 - `etapa`, `etapasHist[]`, `etapasPend[]`: jornada (etapas em `JORNADA`)
 - `maquinas[]`: `{id, fazenda, fabricante, modelo, ano, serie, produto, versaoSw, versaoHw, situacao, checklist[]}` (validação: `{id, nome, serie, versaoHw, local, situacao, checklist[]}`). Configuração em `MACH`. Projetos antigos sem `maquinas` são convertidos na hora por `machinesOf()`; para alterar, use `ensureMachines()`. A **fazenda** fica em cada máquina (um cliente pode ter máquinas em fazendas diferentes); projetos antigos têm `fazenda` no projeto, então leia sempre por `mval(p, m, "fazenda")` / `farmsOf(p)`.
-- `diario[]`: histórico `{id, data, tipo, texto, autor, maquinas?, anexos?, prazoOriginal?, auto?}`. `auto: true` marca linhas automáticas (mudança de etapa ou de situação de máquina).
+- `diario[]`: histórico `{id, data, tipo, texto, autor, maquinas?, anexos?, prazoOriginal?, auto?, editadoEm?, editadoPor?}`. `auto: true` marca linhas automáticas (mudança de etapa ou de situação de máquina). Registros feitos à mão podem ser editados (`openRegister({ entry })`), sem disparar automação e sem data futura.
 - `proximo`: o próximo passo, que é **uma atividade com data futura** `{id, tipo, texto, prazo, criado, autor, maquinas?, anexos?}` ou `null`. Há um só por projeto. `nextOf(p)` lê esse campo.
 - Anexos: `{ref, nome, tipo, tamanho, img}`. `ref` com `sa:` (bucket `anexos`), `sb:` (bucket `capas`) ou `data:` (modo claude.ai/local).
 

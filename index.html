@@ -369,7 +369,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
 .placeholder { padding: 48px 24px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .placeholder strong { color: var(--ink); font-family: var(--f-display); font-size: 22px; font-weight: 600; }
 
-.app.ro [data-action="new"], .app.ro [data-action="m-add"], .app.ro [data-action="m-del-ask"], .app.ro .cv-actions, .app.ro [data-action="next-open"], .app.ro .reg-btn, .app.ro [data-action="reg-open"], .app.ro .add-row, .app.ro .log-add, .app.ro .box, .app.ro .nc-actions, .app.ro .suggest,
+.app.ro [data-action="log-edit"], .app.ro [data-action="new"], .app.ro [data-action="m-add"], .app.ro [data-action="m-del-ask"], .app.ro .cv-actions, .app.ro [data-action="next-open"], .app.ro .reg-btn, .app.ro [data-action="reg-open"], .app.ro .add-row, .app.ro .log-add, .app.ro .box, .app.ro .nc-actions, .app.ro .suggest,
 .app.ro [data-action="ck-del"], .app.ro [data-action="log-del"], .app.ro [data-action="del-ask"], .app.ro [data-action="ck-template"], .app.ro [data-action="agenda-sched"] { display: none; }
 
 /* Agenda rows */
@@ -495,6 +495,8 @@ details.fold[open] > summary { margin-bottom: 10px; }
 .team-list li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 7px 0; border-top: 1px dashed var(--line); font-size: 13.5px; }
 .team-list li .mono { color: var(--muted); font-size: 12.5px; }
 .access { white-space: pre-wrap; font-family: var(--f-mono); font-size: 12.5px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 8px 0; overflow-wrap: anywhere; }
+.entry-acts { display: flex; gap: 2px; align-items: flex-start; }
+.entry .edited { display: block; font-size: 11.5px; color: var(--muted); }
 .hist-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
 /* Register activity dialog */
@@ -1464,8 +1466,8 @@ details.fold[open] > summary { margin-bottom: 10px; }
       ? diario.map((e) => {
           const tipo = e.tipo || "nota";
           return `<div class="entry ${e.auto ? "auto" : ""}"><span class="when">${esc(fmtDate(e.data))}${e.autor ? `<span class="by" data-uid="${esc(e.autor)}"></span>` : ""}</span>
-          <span class="what"><span class="tag ${esc(tipo)}">${esc(LOG_LABEL[tipo] || "Nota")}</span>${esc(e.texto)}${e.prazoOriginal ? `<span class="due-was">✓ próximo passo concluído · previsto para ${esc(fmtDate(e.prazoOriginal))}</span>` : ""}${machTags(p, e.maquinas)}${attHtml(e.anexos)}</span>
-          ${e.auto && ((e.tipo !== "etapa" && e.tipo !== "maquina") || e.texto === "Projeto criado") ? "<span></span>" : `<button class="icon-btn" data-action="log-del" data-entry="${esc(e.id)}" aria-label="Apagar registro" title="Apagar registro">×</button>`}</div>`;
+          <span class="what"><span class="tag ${esc(tipo)}">${esc(LOG_LABEL[tipo] || "Nota")}</span>${esc(e.texto)}${e.prazoOriginal ? `<span class="due-was">✓ próximo passo concluído · previsto para ${esc(fmtDate(e.prazoOriginal))}</span>` : ""}${e.editadoEm ? `<span class="edited">editado em ${esc(fmtDateTime(e.editadoEm))}${e.editadoPor ? ` por <span data-uid="${esc(e.editadoPor)}">…</span>` : ""}</span>` : ""}${machTags(p, e.maquinas)}${attHtml(e.anexos)}</span>
+          <span class="entry-acts">${e.auto ? "" : `<button class="icon-btn" data-action="log-edit" data-entry="${esc(e.id)}" aria-label="Editar registro" title="Editar registro">✎</button>`}${e.auto && ((e.tipo !== "etapa" && e.tipo !== "maquina") || e.texto === "Projeto criado") ? "" : `<button class="icon-btn" data-action="log-del" data-entry="${esc(e.id)}" aria-label="Apagar registro" title="Apagar registro">×</button>`}</span></div>`;
         }).join("")
       : `<div class="entry"><span class="when">—</span><span class="what" style="color:var(--muted)">Nenhum registro ainda. Use “Registrar atividade” para anotar uma visita, ligação ou teste.</span><span></span></div>`;
     return `<div class="hist-head"><p class="hint">Linha do tempo: o próximo passo no topo e, abaixo, tudo o que já foi feito, do mais recente para o mais antigo.</p><button class="btn primary" data-action="reg-open">+ Registrar atividade</button></div>
@@ -1732,7 +1734,11 @@ details.fold[open] > summary { margin-bottom: 10px; }
     const nt = nextOf(p);
     if (state.reg || state.nextModal) closeRegister();
     clearAtt();
-    if (o.edit && nt) {
+    const ent = o.entry ? (p.diario || []).find((e) => e.id === o.entry && !e.auto) : null;
+    if (ent) {
+      state.reg = { editEntry: ent.id, conclude: false, tipo: toLog(ent.tipo), data: ent.data || todayISO(), texto: ent.texto || "", maquinas: (ent.maquinas || []).slice() };
+      state.att = (ent.anexos || []).map((f) => ({ key: rid(), meta: f }));
+    } else if (o.edit && nt) {
       state.reg = { edit: true, conclude: false, tipo: toLog(nt.tipo), data: nt.prazo || addDays(7), texto: nt.texto || "", maquinas: (nt.maquinas || []).slice() };
       state.att = (nt.anexos || []).map((f) => ({ key: rid(), meta: f }));
     } else if (o.conclude && nt) {
@@ -1824,7 +1830,8 @@ details.fold[open] > summary { margin-bottom: 10px; }
     const future = r.data > todayISO();
     const tp = REG_TIPOS.find((x) => x.v === r.tipo) || REG_TIPOS[0];
     let q = 0; const num = () => ++q;
-    const title = r.edit ? "Editar próximo passo" : future ? "Agendar atividade" : "Registrar atividade";
+    const ee = !!r.editEntry;
+    const title = ee ? "Editar registro" : r.edit ? "Editar próximo passo" : future ? "Agendar atividade" : "Registrar atividade";
     const hasM = machinesOf(p).length > 0;
     m.innerHTML = `<div class="modal-bg" data-action="reg-bg">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="reg-h">
@@ -1833,17 +1840,17 @@ details.fold[open] > summary { margin-bottom: 10px; }
         <div class="type-grid" role="group" aria-label="Tipo de atividade">${REG_TIPOS.map((t) => `<button type="button" data-action="reg-tipo" data-v="${t.v}" aria-pressed="${t.v === r.tipo}"><b>${t.l}</b><span>${future ? t.df : t.d}</span></button>`).join("")}</div>
         <div class="q"><span class="qn">${num()}</span>Quando?</div>
         <div class="quick">
-          ${REG_DAYS.map((d) => { const v = addDays(d.n); return `<button type="button" class="chip" data-action="reg-day" data-v="${v}" aria-pressed="${r.data === v}">${d.l}</button>`; }).join("")}
-          <input class="field-in mono" type="date" id="reg-date" value="${esc(r.data)}" aria-label="Data">
+          ${REG_DAYS.filter((d) => !ee || d.n <= 0).map((d) => { const v = addDays(d.n); return `<button type="button" class="chip" data-action="reg-day" data-v="${v}" aria-pressed="${r.data === v}">${d.l}</button>`; }).join("")}
+          <input class="field-in mono" type="date" id="reg-date" value="${esc(r.data)}" ${ee ? `max="${todayISO()}"` : ""} aria-label="Data">
         </div>
         ${future ? `<div class="future-box">Data futura: vai aparecer como <b>próximo passo</b> no topo do histórico${nt && !r.edit ? `, no lugar de “${esc(nt.texto)}” (${esc(fmtDate(nt.prazo))})` : ""}.</div>`
           : r.edit ? `<div class="future-box">Data de hoje ou passada: o próximo passo será registrado como <b>feito</b> no histórico.</div>` : ""}
         <div class="q"><span class="qn">${num()}</span>${future ? "Detalhes" : "Como foi?"}</div>
         <textarea class="field-in" id="reg-text" rows="${future ? 2 : 4}" placeholder="${esc(future ? "O que precisa ser feito, quem procurar, o que levar…" : tp.ph)}" aria-label="${future ? "Detalhes" : "Como foi"}">${esc(r.texto)}</textarea>
-        ${nt && !future && !r.edit ? `<label class="conclude"><input type="checkbox" id="reg-conclude" ${r.conclude ? "checked" : ""}><span>Isso conclui o próximo passo: <b>${esc(nt.texto)}</b> <span class="mono">(${esc(fmtDate(nt.prazo))})</span></span></label>` : ""}
+        ${nt && !future && !r.edit && !ee ? `<label class="conclude"><input type="checkbox" id="reg-conclude" ${r.conclude ? "checked" : ""}><span>Isso conclui o próximo passo: <b>${esc(nt.texto)}</b> <span class="mono">(${esc(fmtDate(nt.prazo))})</span></span></label>` : ""}
         ${hasM ? `<div class="q"><span class="qn">${num()}</span>Em quais ${machCfg(p).ums}? <span class="opt">(opcional)</span></div>
         <div class="quick">${machinesOf(p).map((mm, i) => `<button type="button" class="chip" data-action="reg-mach" data-mid="${esc(mm.id)}" aria-pressed="${(r.maquinas || []).includes(mm.id)}">${esc(machineLabel(p, mm, i))}</button>`).join("")}</div>` : ""}
-        ${future ? "" : `<div class="q"><span class="qn">${num()}</span>E o próximo passo?</div>
+        ${future || ee ? "" : `<div class="q"><span class="qn">${num()}</span>E o próximo passo?</div>
         ${schedForm("rg", p, { allowNone: true, tipo: "ligacao", keep: nt && !r.conclude && !r.edit ? nt : null })}`}
         ${attSection(num())}
         <div class="modal-f"><span class="modal-err" id="modal-err" role="alert"></span><button class="btn ghost" data-action="reg-close">Cancelar</button><button class="btn primary" data-action="reg-save" id="reg-save-btn">${future && !r.edit ? "Agendar" : "Salvar"}</button></div>
@@ -1862,6 +1869,29 @@ details.fold[open] > summary { margin-bottom: 10px; }
     const label = btn ? btn.textContent : "Salvar";
     let n = null;
     let conclude = false;
+    if (r.editEntry) {
+      if (future) { toast("Um registro feito não pode ter data futura. Para agendar, use Registrar atividade."); return; }
+      if (!texto && !state.att.length) { toast("Escreva como foi."); $("#reg-text").focus(); return; }
+      let anexosE = [];
+      if (state.att.length) {
+        state.saving = true; if (btn) btn.disabled = true;
+        try { anexosE = await uploadPending(id, btn); }
+        catch (e) { state.saving = false; if (btn) { btn.disabled = false; btn.textContent = label; } toast(attError(e)); return; }
+        state.saving = false;
+      }
+      const removedE = state.attRemoved.slice();
+      const ent = (p.diario || []).find((e) => e.id === r.editEntry);
+      if (!ent) { closeRegister(); toast("Este registro não existe mais."); return; }
+      const upd = Object.assign({}, ent, { data: r.data, tipo: r.tipo, texto, editadoEm: Date.now(), editadoPor: me });
+      if ((r.maquinas || []).length) upd.maquinas = r.maquinas.slice(); else delete upd.maquinas;
+      if (anexosE.length) upd.anexos = anexosE; else delete upd.anexos;
+      p.diario = (p.diario || []).map((e) => (e.id === ent.id ? upd : e));
+      closeRegister();
+      changed(id, ["diario"], { detail: true, now: true });
+      removeFiles(removedE);
+      toast("Registro atualizado.");
+      return;
+    }
     if (future) {
       if (!texto) { toast("Escreva o que vai ser feito."); $("#reg-text").focus(); return; }
     } else {
@@ -2022,7 +2052,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
   }
 
   /* ---------- Events ---------- */
-  const WRITE_ACTIONS = new Set(["new", "nf-create", "del-ask", "del-yes", "ck-set", "ck-del", "ck-template", "ck-add", "log-del", "reg-open", "reg-save", "next-open", "stage", "sp-advance", "sp-back", "stage-done", "stage-pend", "next-save", "next-drop"]);
+  const WRITE_ACTIONS = new Set(["new", "nf-create", "del-ask", "del-yes", "ck-set", "ck-del", "ck-template", "ck-add", "log-del", "reg-open", "reg-save", "log-edit", "next-open", "stage", "sp-advance", "sp-back", "stage-done", "stage-pend", "next-save", "next-drop"]);
 
   function selectProject(pid, tab) {
     state.openMachine = null; state.mDelAsk = null;
@@ -2238,6 +2268,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
       toast("Removida.");
       return;
     }
+    if (a === "log-edit") { openRegister({ entry: b.dataset.entry }); return; }
     if (a === "log-del") {
       const gone = (p.diario || []).find((e) => e.id === b.dataset.entry);
       p.diario = (p.diario || []).filter((e) => e.id !== b.dataset.entry);
