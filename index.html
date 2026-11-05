@@ -77,7 +77,13 @@ button { cursor: pointer; }
 .brand { display: flex; align-items: baseline; gap: 10px; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
 .brand h1 { font-family: var(--f-display); font-weight: 700; font-size: 26px; letter-spacing: .02em; text-transform: uppercase; margin: 0; line-height: 1; }
 .brand span { color: var(--muted); font-size: 13px; }
-.tabs { min-width: 230px; }
+.tabs { min-width: 330px; }
+.tab-cnt { font-family: var(--f-mono); font-size: 11px; font-weight: 500; margin-left: 5px; color: var(--muted); }
+.closed-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.closed-head h2 { font-family: var(--f-display); font-weight: 600; font-size: 26px; margin: 0; }
+.closed-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--ok-soft); border: 1px solid var(--ok); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+.closed-banner b { color: var(--ok); }
+.closed-banner .spacer { flex: 1; }
 .tabs button { font-weight: 600; padding: 7px 12px; }
 .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--fail); color: var(--raised); font-size: 11px; line-height: 18px; text-align: center; margin-left: 4px; font-variant-numeric: tabular-nums; }
 .btn { border: 1px solid var(--line); background: var(--raised); border-radius: 6px; padding: 7px 12px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -575,6 +581,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     <div class="seg tabs" role="group" aria-label="Tela">
       <button data-action="view" data-v="projetos" aria-pressed="true">Projetos</button>
       <button data-action="view" data-v="agenda" aria-pressed="false">Agenda<span id="agenda-badge"></span></button>
+      <button data-action="view" data-v="encerrados" aria-pressed="false">Encerrados<span id="closed-count" class="tab-cnt"></span></button>
     </div>
     <span class="saving" id="saving"></span>
     <button class="btn sm" id="teamBtn" data-action="team-open" hidden>Equipe</button>
@@ -617,6 +624,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     <main class="panel detail-panel" id="detail"></main>
   </div>
   <main class="panel" id="agenda" hidden></main>
+  <main id="closed" hidden></main>
 </div>
 <div id="modal" hidden></div>
 <div class="auth" id="auth" hidden></div>
@@ -968,6 +976,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     confirmDelete: false,
     stagePanel: null,
     reg: null,
+    returnView: null,
     draft: null,
     team: null,
     isAdmin: false,
@@ -1292,7 +1301,8 @@ details.fold[open] > summary { margin-bottom: 10px; }
   }
 
   /* ---------- Rendering ---------- */
-  function activeProjects() { return Array.from(state.projects.entries()).filter(([, p]) => !CLOSED.has(p.status) && stageKey(p) !== "encerrado"); }
+  const isClosed = (p) => !!(p.encerrado && p.encerrado.data);
+  function activeProjects() { return Array.from(state.projects.entries()).filter(([, p]) => !isClosed(p) && !CLOSED.has(p.status)); }
 
   function renderSummary() {
     const act = activeProjects();
@@ -1317,6 +1327,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     const q = f.q.trim().toLowerCase();
     return Array.from(state.projects.entries())
       .map(([id, p]) => Object.assign({ id }, p))
+      .filter((p) => !isClosed(p))
       .filter((p) => f.tipo === "todos" || p.tipo === f.tipo)
       .filter((p) => f.status === "todos" || (f.status === "ativos" ? !CLOSED.has(p.status) : p.status === f.status))
       .filter((p) => {
@@ -1338,6 +1349,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
   }
 
   function stageBar(p) {
+    if (isClosed(p)) return `<div class="sbar" aria-hidden="true">${stages(p).map(() => `<i class="on"></i>`).join("")}</div>`;
     const si = stageIdx(p); const pendSet = new Set(p.etapasPend || []);
     return `<div class="sbar" aria-hidden="true">${stages(p).map((st, i) => `<i class="${i < si && pendSet.has(st.k) ? "pend" : i < si ? "on" : i === si ? "cur" : ""}"></i>`).join("")}</div>`;
   }
@@ -1351,13 +1363,13 @@ details.fold[open] > summary { margin-bottom: 10px; }
     const si = stageIdx(p);
     const nPend = pendingStages(p).length;
     const c = counts(p);
-    const closed = CLOSED.has(p.status) || stageKey(p) === "encerrado";
-    const nx = nt
+    const closed = isClosed(p) || CLOSED.has(p.status);
+    const nx = isClosed(p) ? `<div class="nx"><b>Encerrado em ${esc(fmtDate(p.encerrado.data))}</b></div>` : nt
       ? `<div class="nx">→ <b>${esc(nt.texto)}</b> · <span class="mono ${dueClass(nt.prazo)}">${fmtDate(nt.prazo)}</span></div>`
       : (closed ? `<div class="nx">Projeto encerrado</div>` : `<div class="nx today">Sem próximo passo</div>`);
     return `<button class="card" data-action="select" data-id="${esc(p.id)}">
       <div class="cover">${p.capa ? coverImg(p.capa) : coverPlaceholder(p)}
-        <div class="badges"><span class="kind ${p.tipo === "validacao" ? "val" : "hom"}">${KIND[p.tipo] ? KIND[p.tipo].short : "?"}</span><span class="pill st-${esc(p.status)}">${esc(statusLabel(p.status))}</span></div>
+        <div class="badges"><span class="kind ${p.tipo === "validacao" ? "val" : "hom"}">${KIND[p.tipo] ? KIND[p.tipo].short : "?"}</span>${isClosed(p) ? `<span class="pill st-aprovado">Encerrado</span>` : `<span class="pill st-${esc(p.status)}">${esc(statusLabel(p.status))}</span>`}</div>
       </div>
       <div class="card-body">
         <h3>${esc(p.titulo || "Sem nome")}</h3>
@@ -1396,8 +1408,9 @@ details.fold[open] > summary { margin-bottom: 10px; }
       el.innerHTML = `<div class="panel empty"><strong>Nenhum projeto ainda</strong>Crie uma homologação em cliente ou uma validação de versão/hardware para começar a registrar a jornada.<button class="btn primary" data-action="new">+ Novo projeto</button></div>`;
       return;
     }
-    if (!rows.length) { el.innerHTML = `<div class="panel empty">Nenhum projeto com esses filtros.</div>`; return; }
+    if (!rows.length) { el.innerHTML = `<div class="panel empty">Nenhum projeto ativo com esses filtros.</div>`; renderClosed(); return; }
     el.innerHTML = state.homeView === "board" ? boardView(rows) : `<div class="cards">${rows.map(projectCard).join("")}</div>`;
+    renderClosed();
     hydrateCovers();
   }
 
@@ -1581,14 +1594,23 @@ details.fold[open] > summary { margin-bottom: 10px; }
     const steps = stages(p).map((s, i) => {
       const since = stageSince(p, s.k);
       const isPend = i < si && pendSet.has(s.k);
-      const cls = isPend ? "pend" : i < si ? "done" : i === si ? "cur" : "";
-      const sub = isPend ? `<span class="pl">Pendente</span>` : since && i <= si ? `<span class="sd">${fmtDate(since)}</span>` : "";
+      const fin = isClosed(p) && i === si;
+      const cls = isPend ? "pend" : i < si || fin ? "done" : i === si ? "cur" : "";
+      const sub = isPend ? `<span class="pl">Pendente</span>` : fin ? `<span class="sd">${fmtDate(p.encerrado.data)}</span>` : since && i <= si ? `<span class="sd">${fmtDate(since)}</span>` : "";
       return `<li class="vstep ${cls}"><button data-action="stage" data-v="${s.k}" ${i === si ? 'aria-current="step"' : ""} title="${i === si ? "Concluir esta etapa" : "Abrir opções desta etapa"}">
         <span class="rail"><span class="dotn"></span><span class="ln"></span></span><span class="lb">${esc(s.l)}</span>${sub}</button></li>`;
     }).join("");
     const pendNow = pendingStages(p);
     let panel = "";
-    if (state.stagePanel && state.stagePanel === stageKey(p)) {
+    if (state.stagePanel && isClosed(p)) {
+      panel = `<div class="stage-panel"><div class="sp-q"><b>Projeto encerrado</b> em ${esc(fmtDate(p.encerrado.data))}</div>
+        <p class="hint">Para mudar a jornada, reabra o projeto.</p>
+        <div class="sp-acts" style="justify-content:flex-start"><button class="btn sm" data-action="proj-reopen">Reabrir projeto</button><button class="btn sm ghost" data-action="sp-cancel">Fechar</button></div></div>`;
+    } else if (state.stagePanel && state.stagePanel === stageKey(p) && stageKey(p) === "encerrado") {
+      panel = `<div class="stage-panel"><div class="sp-q"><b>Deseja encerrar o projeto?</b></div>
+        <p class="hint">A data de hoje fica como data de encerramento. O projeto sai do painel inicial e vai para a aba Encerrados.</p>
+        <div class="sp-acts" style="justify-content:flex-start"><button class="btn sm primary" data-action="proj-close">Encerrar projeto</button><button class="btn sm ghost" data-action="sp-cancel">Agora não</button></div></div>`;
+    } else if (state.stagePanel && state.stagePanel === stageKey(p)) {
       const st = stages(p); const nx = st[si + 1];
       panel = `<div class="stage-panel"><div class="sp-q"><b>${esc(st[si].l)}</b> — etapa atual</div>
         ${nx ? `<div class="sp-acts" style="justify-content:flex-start">
@@ -1685,6 +1707,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
         <button class="btn sm ghost danger" data-action="del-ask">Excluir</button>
       </div>
       ${state.confirmDelete ? `<div class="confirm">Excluir “${esc(p.titulo || "Sem nome")}” com todo o histórico e checklist? <button class="btn sm danger" data-action="del-yes">Sim, excluir</button><button class="btn sm ghost" data-action="del-no">Cancelar</button></div>` : ""}
+      ${isClosed(p) ? `<div class="closed-banner"><span><b>Projeto encerrado</b> em ${esc(fmtDate(p.encerrado.data))}${p.encerrado.autor ? ` por <span data-uid="${esc(p.encerrado.autor)}">…</span>` : ""}</span><span class="spacer"></span><button class="btn sm" data-action="proj-reopen">Reabrir projeto</button></div>` : ""}
       ${p.capa || !state.readOnly ? coverBlock : ""}
       <fieldset class="fs d-head2" ${state.readOnly ? "disabled" : ""}>
         <input class="title-in" id="fd-titulo" data-field="titulo" value="${esc(p.titulo)}" placeholder="Nome do projeto" aria-label="Nome do projeto">
@@ -1996,10 +2019,24 @@ details.fold[open] > summary { margin-bottom: 10px; }
     </div>`;
   }
 
+  function renderClosed() {
+    const el = $("#closed");
+    const list = Array.from(state.projects.entries()).filter(([, p]) => isClosed(p))
+      .map(([id, p]) => Object.assign({ id }, p))
+      .sort((a, b) => (a.encerrado.data < b.encerrado.data ? 1 : -1));
+    $("#closed-count").textContent = list.length ? String(list.length) : "";
+    if (state.view !== "encerrados") return;
+    el.innerHTML = `<div class="closed-head"><h2>Projetos encerrados</h2><span class="hint">${list.length} projeto${list.length === 1 ? "" : "s"}, do mais recente para o mais antigo.</span></div>
+      ${list.length ? `<div class="cards">${list.map(projectCard).join("")}</div>` : `<div class="panel empty"><strong>Nenhum projeto encerrado</strong>Quando um projeto chegar à etapa Encerrado, clique nela na jornada e escolha “Encerrar projeto”.</div>`}`;
+    hydrateCovers();
+  }
   function renderView() {
     document.querySelectorAll('.tabs [data-action="view"]').forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === state.view)));
     $("#main").hidden = state.view !== "projetos";
     $("#agenda").hidden = state.view !== "agenda";
+    $("#closed").hidden = state.view !== "encerrados";
+    $(".strip").hidden = state.view === "encerrados";
+    renderClosed();
     $("#app").classList.toggle("show-detail", state.view === "projetos" && !!state.selectedId && state.projects.has(state.selectedId));
     renderAgenda();
   }
@@ -2017,6 +2054,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     const L = [];
     L.push(`${(KIND[p.tipo] || {}).l || "Projeto"}: ${p.titulo || "Sem nome"}`.toUpperCase());
     const pr = pendingStages(p);
+    if (isClosed(p)) L.push(`PROJETO ENCERRADO EM ${fmtDate(p.encerrado.data)}`);
     L.push(`Etapa: ${stageLabel(p)}${pr.length ? " (pendente: " + pr.map((s) => s.l).join(", ") + ")" : ""} | Status: ${statusLabel(p.status)} | Prioridade: ${(PRIOR.find((x) => x.v === p.prioridade) || PRIOR[1]).l}`);
     L.push("");
     (FIELDS[p.tipo] || []).forEach((f) => { if (p[f.k]) L.push(`${f.l}: ${f.t === "date" ? fmtDate(p[f.k]) : p[f.k]}`); });
@@ -2054,11 +2092,12 @@ details.fold[open] > summary { margin-bottom: 10px; }
   }
 
   /* ---------- Events ---------- */
-  const WRITE_ACTIONS = new Set(["new", "nf-create", "del-ask", "del-yes", "ck-set", "ck-del", "ck-template", "ck-add", "log-del", "reg-open", "reg-save", "log-edit", "next-open", "stage", "sp-advance", "sp-back", "stage-done", "stage-pend", "next-save", "next-drop"]);
+  const WRITE_ACTIONS = new Set(["new", "nf-create", "del-ask", "del-yes", "ck-set", "ck-del", "ck-template", "ck-add", "log-del", "reg-open", "reg-save", "log-edit", "next-open", "stage", "proj-close", "proj-reopen", "sp-advance", "sp-back", "stage-done", "stage-pend", "next-save", "next-drop"]);
 
   function selectProject(pid, tab) {
     state.openMachine = null; state.mDelAsk = null;
     if (state.reg || state.nextModal) closeRegister();
+    state.returnView = state.view === "encerrados" ? "encerrados" : "projetos";
     state.selectedId = pid; state.view = "projetos"; state.confirmDelete = false; state.stagePanel = null;
     state.openNotes.clear(); state.tab = tab || "historico";
     renderView(); renderList(); renderDetail(); window.scrollTo(0, 0);
@@ -2179,7 +2218,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (a === "home-view") { state.homeView = b.dataset.v; try { localStorage.setItem("vc-home-view", state.homeView); } catch (e) {} renderList(); return; }
     if (a === "f-tipo") { state.filter.tipo = b.dataset.v; renderFilters(); renderList(); return; }
     if (a === "select") { selectProject(b.dataset.id, "historico"); return; }
-    if (a === "back") { if (state.reg || state.nextModal) closeRegister(); state.selectedId = null; renderList(); renderDetail(); return; }
+    if (a === "back") { if (state.reg || state.nextModal) closeRegister(); state.selectedId = null; if (state.returnView === "encerrados") { state.view = "encerrados"; state.returnView = null; renderView(); } renderList(); renderDetail(); return; }
 
     const id = state.selectedId;
     const p = id && state.projects.get(id);
@@ -2213,6 +2252,26 @@ details.fold[open] > summary { margin-bottom: 10px; }
     }
     if (a === "stage") {
       state.stagePanel = state.stagePanel === b.dataset.v ? null : b.dataset.v; renderDetail(); return;
+    }
+    if (a === "proj-close") {
+      const old = nextOf(p);
+      p.encerrado = { data: todayISO(), autor: state.myId || "" };
+      p.proximo = null;
+      p.diario = (p.diario || []).concat([{ id: rid(), data: todayISO(), tipo: "etapa", texto: "Projeto encerrado", autor: state.myId || "", auto: true }]);
+      state.stagePanel = null;
+      changed(id, ["encerrado", "proximo", "diario"], { detail: true, now: true });
+      if (old) removeFiles(old.anexos);
+      toast("Projeto encerrado. Ele agora fica na aba Encerrados.");
+      return;
+    }
+    if (a === "proj-reopen") {
+      p.encerrado = null;
+      p.diario = (p.diario || []).concat([{ id: rid(), data: todayISO(), tipo: "etapa", texto: "Projeto reaberto", autor: state.myId || "", auto: true }]);
+      state.stagePanel = null;
+      if (state.returnView === "encerrados") state.returnView = "projetos";
+      changed(id, ["encerrado", "diario"], { detail: true, now: true });
+      toast("Projeto reaberto. Ele volta para o painel inicial.");
+      return;
     }
     if (a === "sp-mark") { b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); return; }
     if (a === "sp-cancel") { state.stagePanel = null; renderDetail(); return; }

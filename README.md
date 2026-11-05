@@ -26,6 +26,7 @@ Para configurar o site e cadastrar pessoas, veja [docs/CONFIGURAR.md](docs/CONFI
   - Visita ou Suporte depois da entrega → *Acompanhamento em campo*
   - Clicando na etapa atual da jornada dá para concluí-la (ou deixá-la pendente) e seguir para a próxima.
   A jornada só anda para frente; para desfazer, clique na etapa anterior e em "Voltar o projeto para esta etapa".
+- **Encerrar projeto**: na etapa Encerrado, "Encerrar projeto" marca a data de encerramento; o projeto sai do painel e vai para a aba **Encerrados** (pode ser reaberto).
 - **Painel inicial** em cartões, com imagem de capa, etapa da jornada e próximo passo de cada projeto, ou em colunas **por etapa**.
 - **Agenda**: o próximo passo de cada projeto, separado em atrasados, hoje, próximos 7 dias e mais adiante, além dos projetos sem próximo passo.
 - **Abas** em cada projeto: Histórico (com o próximo passo no topo), Máquinas e Dados.

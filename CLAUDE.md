@@ -50,6 +50,7 @@ Cada projeto é um documento JSON na coleção/tabela `projects` (no Supabase: c
 - `tipo`: `"homologacao"` ou `"validacao"`; `titulo`, `status`, `prioridade`, `capa`
 - Dados do cliente (`cliente`, `cidade`, `contato`, `contatoTel`…) ou da versão (`produto`, `versaoSw`, `engenharia`…), definidos em `FIELDS`
 - `etapa`, `etapasHist[]`, `etapasPend[]`: jornada (etapas em `JORNADA`)
+- `encerrado`: `{data, autor}` quando o projeto foi encerrado (na etapa Encerrado, botão "Encerrar projeto"), ou `null`. Use `isClosed(p)`: projetos encerrados saem do painel, da Agenda e do resumo e aparecem na aba **Encerrados** (`renderClosed`); "Reabrir projeto" volta `encerrado` para `null`.
 - `maquinas[]`: `{id, fazenda, fabricante, modelo, ano, serie, produto, versaoSw, versaoHw, situacao, checklist[]}` (validação: `{id, nome, serie, versaoHw, local, situacao, checklist[]}`). Configuração em `MACH`. Projetos antigos sem `maquinas` são convertidos na hora por `machinesOf()`; para alterar, use `ensureMachines()`. A **fazenda** fica em cada máquina (um cliente pode ter máquinas em fazendas diferentes); projetos antigos têm `fazenda` no projeto, então leia sempre por `mval(p, m, "fazenda")` / `farmsOf(p)`.
 - `diario[]`: histórico `{id, data, tipo, texto, autor, maquinas?, anexos?, prazoOriginal?, auto?, editadoEm?, editadoPor?}`. `auto: true` marca linhas automáticas (mudança de etapa ou de situação de máquina). Registros feitos à mão podem ser editados (`openRegister({ entry })`), sem disparar automação e sem data futura.
 - `proximo`: o próximo passo, que é **uma atividade com data futura** `{id, tipo, texto, prazo, criado, autor, maquinas?, anexos?}` ou `null`. Há um só por projeto. `nextOf(p)` lê esse campo.
@@ -64,7 +65,7 @@ Cada projeto é um documento JSON na coleção/tabela `projects` (no Supabase: c
 `changed(id, campos, opts)` agenda o salvamento: com atraso para digitação, um envio por vez por projeto, e mandando **só os campos alterados** (no Supabase, pela função `merge_project`). Sempre passe a lista exata de campos que você mudou; assim duas pessoas editando ao mesmo tempo não apagam o trabalho uma da outra.
 
 ### Telas
-- Painel inicial: cartões (`projectCard`) ou colunas por etapa (`boardView`); resumo no topo (`renderSummary`); Agenda (`renderAgenda`).
+- Painel inicial (só projetos não encerrados): cartões (`projectCard`) ou colunas por etapa (`boardView`); resumo no topo (`renderSummary`); Agenda (`renderAgenda`); aba Encerrados (`renderClosed`).
 - Projeto (`renderDetail`): coluna lateral com o botão **Registrar atividade**, a jornada vertical (`journeySide`) e os dados do cliente e das máquinas; abas **Histórico** (com o próximo passo no topo), **Máquinas** e **Dados**.
 - Um formulário único (`openRegister` / `renderRegister` / `saveRegister`) registra atividades. Com **data futura**, a atividade vira o próximo passo.
 - Automação (`applyAutomation`): registrar Instalação ou Treinamento conclui a etapa da jornada; Teste coloca a jornada em testes; máquinas marcadas mudam de situação. A jornada só anda para frente; voltar uma etapa desfaz a última mudança (`undoLastStage`).
