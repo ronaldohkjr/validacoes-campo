@@ -7,7 +7,7 @@
 **Validações de Campo** é o portal de um supervisor de validação de campo de equipamentos de **agricultura de precisão** (pilotos automáticos, monitores, controladores ISOBUS etc.). Ele acompanha:
 
 - **Homologação em cliente:** instalar e homologar os produtos da empresa nas máquinas novas dos clientes. **O cliente é o centro**: cada projeto é um cliente, que pode ter várias máquinas.
-- **Validação de engenharia:** testes de versões novas de software/firmware e de hardware novo. As "máquinas" aqui se chamam **unidades de teste**.
+- **Checklist de versões** (na interface; o valor interno salvo continua `"validacao"`): testes de versões novas de software/firmware e de hardware novo. As "máquinas" aqui se chamam **unidades de teste**. Não use o termo "validação" na interface para esse tipo.
 
 O dono e os usuários falam **português do Brasil**. Toda a interface, as mensagens e os textos ficam em português, com linguagem simples, voltada a quem trabalha em campo.
 

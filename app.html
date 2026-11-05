@@ -567,7 +567,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
 
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><h1>Validações de Campo</h1><span>Jornada do cliente, homologações e validações</span></div>
+    <div class="brand"><h1>Validações de Campo</h1><span>Jornada do cliente, homologações e checklist de versões</span></div>
     <div class="seg tabs" role="group" aria-label="Tela">
       <button data-action="view" data-v="projetos" aria-pressed="true">Projetos</button>
       <button data-action="view" data-v="agenda" aria-pressed="false">Agenda<span id="agenda-badge"></span></button>
@@ -587,7 +587,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
         <label for="nf-tipo">Tipo de projeto</label>
         <div class="seg" id="nf-tipo" role="group">
           <button type="button" data-action="nf-tipo" data-v="homologacao" aria-pressed="true">Homologação em cliente</button>
-          <button type="button" data-action="nf-tipo" data-v="validacao" aria-pressed="false">Validação de engenharia</button>
+          <button type="button" data-action="nf-tipo" data-v="validacao" aria-pressed="false">Checklist de versões</button>
         </div>
         <label for="nf-titulo">Nome do projeto</label>
         <input class="field-in" id="nf-titulo" placeholder="Ex.: Piloto automático — Fazenda Boa Vista">
@@ -600,7 +600,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
         <div class="seg" role="group" aria-label="Tipo">
           <button data-action="f-tipo" data-v="todos" aria-pressed="true">Todos</button>
           <button data-action="f-tipo" data-v="homologacao" aria-pressed="false">Homologação</button>
-          <button data-action="f-tipo" data-v="validacao" aria-pressed="false">Validação</button>
+          <button data-action="f-tipo" data-v="validacao" aria-pressed="false">Checklist de versões</button>
         </div>
         <select class="field-in" id="f-status" aria-label="Status"></select>
         <input class="field-in" id="f-q" type="search" placeholder="Buscar cliente, máquina, versão…" aria-label="Buscar">
@@ -637,7 +637,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
   const CLOSED = new Set(["aprovado", "reprovado", "cancelado"]);
   const STATUS_RANK = { andamento: 0, aguardando: 1, agendado: 2, planejado: 3, reprovado: 4, aprovado: 5, cancelado: 6 };
   const PRIOR = [{ v: "alta", l: "Alta" }, { v: "media", l: "Média" }, { v: "baixa", l: "Baixa" }];
-  const KIND = { homologacao: { short: "HOM", l: "Homologação em cliente" }, validacao: { short: "VAL", l: "Validação de engenharia" } };
+  const KIND = { homologacao: { short: "HOM", l: "Homologação em cliente" }, validacao: { short: "VER", l: "Checklist de versões" } };
 
   const JORNADA = {
     homologacao: [
@@ -1395,7 +1395,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (!state.loaded) { el.innerHTML = `<div class="empty">Carregando projetos…</div>`; return; }
     const rows = filtered();
     if (!state.projects.size) {
-      el.innerHTML = `<div class="panel empty"><strong>Nenhum projeto ainda</strong>Crie uma homologação em cliente ou uma validação de versão/hardware para começar a registrar a jornada.<button class="btn primary" data-action="new">+ Novo projeto</button></div>`;
+      el.innerHTML = `<div class="panel empty"><strong>Nenhum projeto ainda</strong>Crie uma homologação em cliente ou um checklist de versão de software/hardware para começar a registrar a jornada.<button class="btn primary" data-action="new">+ Novo projeto</button></div>`;
       return;
     }
     if (!rows.length) { el.innerHTML = `<div class="panel empty">Nenhum projeto ativo com esses filtros.</div>`; renderClosed(); return; }
@@ -2186,7 +2186,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (a === "nf-cancel") { $("#newform").hidden = true; return; }
     if (a === "nf-create") {
       if (!store) { toast("Ainda conectando ao armazenamento…"); return; }
-      const titulo = $("#nf-titulo").value.trim() || (state.newTipo === "homologacao" ? "Nova homologação" : "Nova validação");
+      const titulo = $("#nf-titulo").value.trim() || (state.newTipo === "homologacao" ? "Nova homologação" : "Novo checklist de versão");
       const nid = store.newId();
       const first = JORNADA[state.newTipo][0].k;
       state.projects.set(nid, {

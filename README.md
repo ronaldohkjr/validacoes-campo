@@ -3,7 +3,7 @@
 App para o supervisor de validação de campo controlar a jornada do cliente e os projetos de agricultura de precisão:
 
 - **Homologação em cliente**: instalação e homologação dos nossos produtos nas máquinas novas dos clientes.
-- **Validação de engenharia**: testes e checklist de versões novas de software/firmware e de hardware novo.
+- **Checklist de versões**: testes e checklist de versões novas de software/firmware e de hardware novo.
 
 ## Acessar a plataforma
 
@@ -15,13 +15,13 @@ Para configurar o site e cadastrar pessoas, veja [docs/CONFIGURAR.md](docs/CONFI
 
 ## O que o app faz
 
-- **Jornada** por etapas (Primeiro contato → Visita agendada → Instalação → Homologação → Entrega e treinamento → Acompanhamento em campo → Acompanhamento pós-entrega → Encerrado; a validação de engenharia tem etapas próprias), com data de cada mudança. Uma etapa pode ficar **pendente** mesmo com o projeto já mais à frente, e ser concluída depois.
+- **Jornada** por etapas (Primeiro contato → Visita agendada → Instalação → Homologação → Entrega e treinamento → Acompanhamento em campo → Acompanhamento pós-entrega → Encerrado; o checklist de versões tem etapas próprias), com data de cada mudança. Uma etapa pode ficar **pendente** mesmo com o projeto já mais à frente, e ser concluída depois.
 - **Próximo passo = atividade com data futura**: o mesmo formulário de Registrar atividade; escolhendo uma data à frente (Amanhã, Em 7/15/30 dias ou outra), ela vira o próximo passo e aparece no topo do Histórico. Ao concluir ("Feito — registrar como foi"), você anota como foi e já agenda o seguinte.
-- **Cliente no centro, com várias máquinas**: cada projeto é um cliente; a aba **Máquinas** guarda cada máquina instalada, com dados, situação (aguardando instalação → instalada → homologada → entregue) e checklist próprios. Atividades podem ser ligadas às máquinas. Em validação, são **Unidades de teste**.
+- **Cliente no centro, com várias máquinas**: cada projeto é um cliente; a aba **Máquinas** guarda cada máquina instalada, com dados, situação (aguardando instalação → instalada → homologada → entregue) e checklist próprios. Atividades podem ser ligadas às máquinas. No checklist de versões, são **Unidades de teste**.
 - **Automático**: registrar uma atividade avança a jornada e a situação das máquinas:
   - Agendar próximo passo do tipo Visita (no Primeiro contato) → *Visita agendada*
   - Instalação → conclui a etapa *Instalação* (máquinas marcadas: *Instalada*)
-  - Teste → *Homologação / testes* (validação: *Testes de bancada*)
+  - Teste → *Homologação / testes* (checklist de versões: *Testes de bancada*)
   - Treinamento → conclui *Entrega e treinamento* (máquinas marcadas: *Entregue / treinada*)
   - Visita ou Suporte depois da entrega → *Acompanhamento em campo*
   - Clicando na etapa atual da jornada dá para concluí-la (ou deixá-la pendente) e seguir para a próxima.
@@ -54,7 +54,7 @@ Cada projeto é uma linha da tabela `projects` (campo `data`, JSON) no Supabase,
 - `etapa`, `etapasHist[]`, `etapasPend[]`: etapa atual, histórico de mudanças e etapas que ficaram pendentes
 - `proximo`: `{texto, tipo: "contato" | "visita" | "tarefa", prazo, criado, autor}` ou `null`
 - `diario[]`: `{data, tipo, texto, autor}`
-- `maquinas[]`: `{fabricante, modelo, ano, serie, produto, versaoSw, versaoHw, situacao, checklist[]}` (em validação: `{nome, serie, versaoHw, local, situacao, checklist[]}`)
+- `maquinas[]`: `{fabricante, modelo, ano, serie, produto, versaoSw, versaoHw, situacao, checklist[]}` (no checklist de versões: `{nome, serie, versaoHw, local, situacao, checklist[]}`)
 - `checklist[]` (de cada máquina): `{grupo, texto, status: "pendente" | "ok" | "falha" | "na", nota}`
 
 ## Desenvolvimento com IA
