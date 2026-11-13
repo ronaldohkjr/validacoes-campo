@@ -1890,10 +1890,10 @@ details.fold[open] > summary { margin-bottom: 10px; }
     m.hidden = false;
   }
   async function saveRegister() {
-    const id = state.selectedId; const p = state.projects.get(id); if (!p || !state.reg || state.saving) return;
+    const id = state.selectedId; let p = state.projects.get(id); if (!p || !state.reg || state.saving) return;
     captureRegister();
     const r = state.reg;
-    const nt = nextOf(p);
+    let nt = nextOf(p);
     const future = r.data > todayISO();
     const texto = (r.texto || "").trim();
     const me = state.myId || "";
@@ -1911,6 +1911,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
         catch (e) { state.saving = false; if (btn) { btn.disabled = false; btn.textContent = label; } toast(attError(e)); return; }
         state.saving = false;
       }
+      p = state.projects.get(id) || p;
       const removedE = state.attRemoved.slice();
       const ent = (p.diario || []).find((e) => e.id === r.editEntry);
       if (!ent) { closeRegister(); toast("Este registro não existe mais."); return; }
@@ -1938,6 +1939,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
       catch (e) { state.saving = false; if (btn) { btn.disabled = false; btn.textContent = label; } toast(attError(e)); return; }
       state.saving = false;
     }
+    p = state.projects.get(id) || p; nt = nextOf(p) || nt;
     const removed = state.attRemoved.slice();
     if (future) {
       const keepOld = r.edit && nt;
@@ -2396,14 +2398,16 @@ details.fold[open] > summary { margin-bottom: 10px; }
     toast("Enviando imagem…");
     try {
       const ref = await store.uploadCover(id, file);
-      const old = p.capa;
       if (store.coverUrls && !ref.startsWith("data:")) {
         lastCoverError = "";
         const got = await store.coverUrls([ref]).catch((e) => { lastCoverError = (e && e.message) || ""; return {}; });
         if (!got[ref]) { toast(`A imagem foi enviada, mas não foi possível exibi-la${lastCoverError ? " (" + lastCoverError + ")" : ""}. Me avise com esta mensagem.`); return; }
         coverCache[ref] = got[ref];
       }
-      p.capa = ref;
+      // re-read: a server refresh during the upload replaces the project object
+      const cur = state.projects.get(id); if (!cur) return;
+      const old = cur.capa;
+      cur.capa = ref;
       changed(id, ["capa"], { now: true, detail: true });
       if (old && old !== ref) store.removeCover(old).catch(() => {});
       toast("Capa atualizada.");

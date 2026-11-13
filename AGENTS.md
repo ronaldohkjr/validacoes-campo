@@ -62,6 +62,8 @@ Cada projeto é um documento JSON na coleção/tabela `projects` (no Supabase: c
 - **Formulários de dados** (aba Dados e dados de cada máquina) têm botão **Salvar**: o que é digitado fica num rascunho (`state.draft`, `setDraft`/`saveDraft`) até clicar em Salvar, com aviso "Alterações não salvas" e bloqueio para sair (`guardDraft`). Todo formulário novo de dados deve seguir esse padrão, com `saveBar()`.
 - Ações de um clique (checklist, status, situação, etapa) salvam na hora; o topo mostra "Salvando…" e "Salvo às HH:MM" (`updateSaving`).
 
+- **Depois de qualquer `await`** (envio de foto/anexo, chamada ao servidor), leia o projeto de novo com `state.projects.get(id)` antes de alterá-lo: uma atualização do servidor durante a espera troca o objeto, e alterar a cópia antiga perde os dados sem aviso.
+
 `changed(id, campos, opts)` agenda o salvamento: com atraso para digitação, um envio por vez por projeto, e mandando **só os campos alterados** (no Supabase, pela função `merge_project`). Sempre passe a lista exata de campos que você mudou; assim duas pessoas editando ao mesmo tempo não apagam o trabalho uma da outra.
 
 ### Telas
