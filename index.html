@@ -160,6 +160,7 @@ button.stat:hover { background: var(--raised); }
 .col-empty { font-size: 12px; color: var(--muted); text-align: center; padding: 10px 0; }
 .d-cover { position: relative; aspect-ratio: 4 / 1; max-height: 240px; width: 100%; max-width: 100%; border-radius: 8px; overflow: hidden; background: repeating-linear-gradient(104deg, var(--accent-soft) 0 14px, var(--surface) 14px 28px); border: 1px solid var(--line); }
 .d-cover.none { aspect-ratio: auto; min-height: 56px; }
+.cv-err { position: absolute; left: 10px; top: 10px; right: 10px; background: var(--fail-soft); color: var(--fail); font-size: 12.5px; padding: 6px 10px; border-radius: 6px; z-index: 1; }
 .d-cover .cv-actions { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
 .d-cover.none .cv-actions { position: static; padding: 12px; justify-content: center; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
@@ -854,6 +855,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     const src = coverSrc(ref);
     return src ? `<img src="${esc(src)}" alt="" loading="lazy">` : `<img data-cover="${esc(ref)}" alt="" hidden>`;
   }
+  let lastCoverError = "";
   async function hydrateCovers() {
     const els = Array.from(document.querySelectorAll("img[data-cover]"));
     if (!els.length || !store || !store.coverUrls) return;
@@ -861,7 +863,12 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (refs.length) {
       try { Object.assign(coverCache, await store.coverUrls(refs)); } catch (e) { return; }
     }
-    els.forEach((e) => { const u = coverCache[e.dataset.cover]; if (u) { e.src = u; e.hidden = false; e.removeAttribute("data-cover"); } });
+    els.forEach((e) => {
+      const u = coverCache[e.dataset.cover];
+      if (u) { e.src = u; e.hidden = false; e.removeAttribute("data-cover"); return; }
+      const box = e.closest(".d-cover");
+      if (box && !box.querySelector(".cv-err")) box.insertAdjacentHTML("afterbegin", `<span class="cv-err">A capa não carregou${lastCoverError ? ": " + esc(lastCoverError) : ""}. Tente enviar de novo ou recarregue a página.</span>`);
+    });
   }
   function resizeImage(file, maxW, quality) {
     return new Promise((resolve, reject) => {
@@ -2390,6 +2397,12 @@ details.fold[open] > summary { margin-bottom: 10px; }
     try {
       const ref = await store.uploadCover(id, file);
       const old = p.capa;
+      if (store.coverUrls && !ref.startsWith("data:")) {
+        lastCoverError = "";
+        const got = await store.coverUrls([ref]).catch((e) => { lastCoverError = (e && e.message) || ""; return {}; });
+        if (!got[ref]) { toast(`A imagem foi enviada, mas não foi possível exibi-la${lastCoverError ? " (" + lastCoverError + ")" : ""}. Me avise com esta mensagem.`); return; }
+        coverCache[ref] = got[ref];
+      }
       p.capa = ref;
       changed(id, ["capa"], { now: true, detail: true });
       if (old && old !== ref) store.removeCover(old).catch(() => {});
@@ -2518,8 +2531,15 @@ details.fold[open] > summary { margin-bottom: 10px; }
         const out = {};
         if (!paths.length) return out;
         const { data, error } = await sb.storage.from("capas").createSignedUrls(paths, 6 * 3600);
-        if (error) return out;
-        (data || []).forEach((d) => { if (d.signedUrl) out["sb:" + d.path] = d.signedUrl; });
+        if (error) lastCoverError = error.message || String(error);
+        (data || []).forEach((d, i) => { if (d.signedUrl) out["sb:" + (d.path || paths[i])] = d.signedUrl; else if (d.error) lastCoverError = d.error; });
+        // fallback: download the image directly when a signed link could not be made
+        for (const path of paths) {
+          if (out["sb:" + path]) continue;
+          const dl = await sb.storage.from("capas").download(path);
+          if (dl.data) out["sb:" + path] = URL.createObjectURL(dl.data);
+          else if (dl.error) lastCoverError = dl.error.message || String(dl.error);
+        }
         return out;
       },
       newId() { return (window.crypto && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "").slice(0, 20) : rid()); },
