@@ -865,7 +865,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
         URL.revokeObjectURL(url);
         c.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/jpeg", quality);
       };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("img")); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject({ code: "decode", message: "imagem" }); };
       img.src = url;
     });
   }
@@ -1959,6 +1959,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
   function attError(e) {
     if (e && e.code === "no_bucket") return "Falta configurar o armazenamento de anexos no Supabase (supabase/003_anexos.sql).";
     if (e && e.code === "not_supported") return "Neste modo só é possível anexar fotos.";
+    if (e && e.code === "decode") return "Não foi possível abrir uma das fotos (fotos HEIC do iPhone não abrem neste navegador). Envie em JPG ou PNG.";
     return "Não foi possível enviar os anexos. Verifique a conexão e tente de novo." + (e && e.message ? ` (${e.message})` : "");
   }
 
@@ -2372,7 +2373,8 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (t.dataset.mfield) { setDraft(id, "m:" + t.dataset.mid, t.dataset.mfield, t.value); }
   });
   async function handleCoverFile(id, file) {
-    if (!file || !/^image\//.test(file.type)) { toast("Escolha um arquivo de imagem (JPG, PNG…)."); return; }
+    const isHeic = /heic|heif/i.test(file && (file.type + " " + file.name) || "");
+    if (!file || (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || ""))) { toast("Escolha um arquivo de imagem (JPG, PNG…)."); return; }
     const p = state.projects.get(id); if (!p || !store) return;
     toast("Enviando imagem…");
     try {
@@ -2383,7 +2385,10 @@ details.fold[open] > summary { margin-bottom: 10px; }
       if (old && old !== ref) store.removeCover(old).catch(() => {});
       toast("Capa atualizada.");
     } catch (e) {
-      toast(e && e.code === "no_bucket" ? "Falta configurar o armazenamento de imagens no Supabase (supabase/002_capas.sql)." : "Não foi possível enviar a imagem. Tente uma imagem menor ou verifique a conexão.");
+      const code = e && e.code;
+      toast(code === "no_bucket" ? "Falta configurar o armazenamento de capas no Supabase: rode o script supabase/002_capas.sql no SQL Editor."
+        : code === "decode" ? (isHeic ? "Fotos HEIC (formato do iPhone) não abrem neste navegador. Envie a foto em JPG (no iPhone: Ajustes → Câmera → Formatos → Mais Compatível) ou tire um print da foto." : "Não foi possível abrir essa imagem. Tente outra foto em JPG ou PNG.")
+        : "Não foi possível enviar a imagem. Verifique a conexão." + (e && e.message ? ` (${e.message})` : ""));
     }
   }
   document.addEventListener("change", (ev) => {
@@ -2475,7 +2480,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
         const blob = await resizeImage(file, 1600, 0.82);
         const path = id + "/" + Date.now() + ".jpg";
         const { error } = await sb.storage.from("capas").upload(path, blob, { contentType: "image/jpeg", upsert: false });
-        if (error) throw { code: /bucket/i.test(error.message || "") ? "no_bucket" : "upload", message: error.message };
+        if (error) throw { code: /bucket|row-level security|policy|unauthorized/i.test(error.message || "") ? "no_bucket" : "upload", message: error.message };
         return "sb:" + path;
       },
       async removeCover(ref) { if (ref && ref.startsWith("sb:")) await sb.storage.from("capas").remove([ref.slice(3)]); },
