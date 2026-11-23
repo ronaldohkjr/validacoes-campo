@@ -48,6 +48,7 @@ Os três adaptadores têm a mesma interface: `subscribe`, `set`, `update` (só o
 Cada projeto é um documento JSON na coleção/tabela `projects` (no Supabase: coluna `data` jsonb). Campos principais:
 
 - `tipo`: `"homologacao"` ou `"validacao"`; `titulo`, `status`, `prioridade`, `capa`
+- `created`/`createdBy` e `updated`/`updatedBy` (data em milissegundos e id do usuário): o salvamento atualiza `updated*` sozinho. O cartão mostra "Atualizado há X dias por…" e "Criado por…" (`cardMeta`; projetos antigos sem `createdBy` usam o primeiro autor da jornada/histórico via `creatorOf`).
 - Dados do cliente (`cliente`, `cidade`, `contato`, `contatoTel`…) ou da versão (`produto`, `versaoSw`, `engenharia`…), definidos em `FIELDS`
 - `etapa`, `etapasHist[]`, `etapasPend[]`: jornada (etapas em `JORNADA`)
 - `encerrado`: `{data, autor}` quando o projeto foi encerrado (na etapa Encerrado, botão "Encerrar projeto"), ou `null`. Use `isClosed(p)`: projetos encerrados saem do painel, da Agenda e do resumo e aparecem na aba **Encerrados** (`renderClosed`); "Reabrir projeto" volta `encerrado` para `null`.
