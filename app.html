@@ -743,7 +743,18 @@ details.fold[open] > summary { margin-bottom: 10px; }
   const clone = (o) => (o === undefined ? "" : JSON.parse(JSON.stringify(o)));
   const fmtDateTime = (ts) => { try { return new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
 
-  function makeChecklist(tipo) {
+  /* Product checklist templates (table checklist_modelos, only on the Supabase site): a "Checklist de versões"
+     whose Produto contains the template's produto (e.g. "Isoview") uses that list instead of the generic one. */
+  const normTxt = (v) => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+  function modeloDe(p) {
+    if (!p || p.tipo !== "validacao") return null;
+    const prod = normTxt(p.produto);
+    if (!prod) return null;
+    return state.modelos.find((md) => md.produto && Array.isArray(md.itens) && md.itens.length && prod.includes(normTxt(md.produto))) || null;
+  }
+  function makeChecklist(tipo, p) {
+    const md = modeloDe(p);
+    if (md) return md.itens.map((i) => ({ id: rid(), grupo: i.g || "Geral", texto: i.t || "", status: "pendente", nota: "" }));
     const out = [];
     const t = TEMPLATES[tipo] || {};
     Object.keys(t).forEach((g) => t[g].forEach((txt) => out.push({ id: rid(), grupo: g, texto: txt, status: "pendente", nota: "" })));
@@ -979,6 +990,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     draft: null,
     team: null,
     isAdmin: false,
+    modelos: [],
     openMachine: null,
     mDelAsk: null,
     att: [],
@@ -1531,7 +1543,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     return `${c.total ? `<div class="prog">
         <div class="bar" aria-hidden="true"><i class="c-ok" style="width:${w(c.ok)}"></i><i class="c-fail" style="width:${w(c.falha)}"></i><i class="c-na" style="width:${w(c.na)}"></i></div>
         <div class="legend"><span><i class="dot c-ok"></i>OK <b>${c.ok}</b></span><span><i class="dot c-fail"></i>Falha <b>${c.falha}</b></span><span><i class="dot c-na"></i>N.A. <b>${c.na}</b></span><span><i class="dot c-pend"></i>Pendente <b>${c.pendente}</b></span></div>
-      </div>` : `<div><button class="btn sm" data-action="ck-template" data-mid="${mid}">Usar checklist padrão</button></div>`}
+      </div>` : `<div><button class="btn sm" data-action="ck-template" data-mid="${mid}">${modeloDe(p) ? "Usar checklist " + esc(modeloDe(p).nome) : "Usar checklist padrão"}</button></div>`}
       <div>${ck}</div>
       <div class="add-row">
         <input class="field-in" id="ck-new" data-mid="${mid}" placeholder="Novo item de teste…" aria-label="Novo item de teste">
@@ -2320,7 +2332,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
         changed(id, ["maquinas"], { detail: true });
         if (it.status === "falha" && !it.nota) setTimeout(() => { const n = document.getElementById("nt-" + it.id); n && n.focus(); }, 0);
       } else if (a === "ck-del") { m.checklist = (m.checklist || []).filter((x) => x.id !== b.dataset.item); changed(id, ["maquinas"], { detail: true }); }
-      else if (a === "ck-template") { m.checklist = makeChecklist(p.tipo); changed(id, ["maquinas"], { detail: true }); }
+      else if (a === "ck-template") { m.checklist = makeChecklist(p.tipo, p); changed(id, ["maquinas"], { detail: true }); }
       else addItem(p, id, m);
       return;
     }
@@ -2335,7 +2347,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (a === "m-goto") { state.tab = "maquinas"; state.openMachine = b.dataset.mid; renderDetail(); const el = document.querySelector(".mach.open"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
     if (a === "m-add") {
       const ms = ensureMachines(p);
-      const m = { id: rid(), situacao: "aguardando", checklist: makeChecklist(p.tipo), criado: todayISO() };
+      const m = { id: rid(), situacao: "aguardando", checklist: makeChecklist(p.tipo, p), criado: todayISO() };
       if (p.tipo === "homologacao") { const last = ms[ms.length - 1]; const farm = last ? mval(p, last, "fazenda") : (p.fazenda || ""); if (farm) m.fazenda = farm; }
       if (p.tipo === "validacao") m.nome = `Unidade ${ms.length + 1}`;
       ms.push(m);
@@ -2653,6 +2665,11 @@ details.fold[open] > summary { margin-bottom: 10px; }
       state.isAdmin = !!adm;
     } catch (e) { state.isAdmin = false; }
     $("#teamBtn").hidden = !state.isAdmin;
+    try {
+      const { data: mds, error: mdErr } = await sbClient.from("checklist_modelos").select("id,nome,produto,itens");
+      if (mdErr) console.warn("Modelos de checklist indisponíveis (rode supabase/005_modelos_checklist.sql):", mdErr.message);
+      state.modelos = mds || [];
+    } catch (e) { state.modelos = []; }
     sbClient.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") location.reload(); });
     store = supaStore(sbClient, uid);
     store.subscribe(onSnapshot);

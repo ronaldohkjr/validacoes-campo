@@ -56,6 +56,7 @@ Cada projeto é uma linha da tabela `projects` (campo `data`, JSON) no Supabase,
 - `diario[]`: `{data, tipo, texto, autor}`
 - `maquinas[]`: `{fabricante, modelo, ano, serie, produto, versaoSw, versaoHw, situacao, checklist[]}` (no checklist de versões: `{nome, serie, versaoHw, local, situacao, checklist[]}`)
 - `checklist[]` (de cada máquina): `{grupo, texto, status: "pendente" | "ok" | "falha" | "na", nota}`
+- Tabela `checklist_modelos`: checklists prontos por produto (ex.: IsoView). Um checklist de versões cujo Produto é "Isoview" já cria as unidades com o checklist completo do IsoView.
 
 ## Desenvolvimento com IA
 
