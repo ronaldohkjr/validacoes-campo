@@ -1,0 +1,42 @@
+# Mantém o projeto do Supabase ativo.
+# No plano gratuito, o Supabase pausa o projeto depois de 7 dias sem nenhum acesso.
+# Esta rotina faz um acesso simples ao banco todo dia (não lê dados: sem login, as regras de acesso devolvem uma lista vazia).
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    - cron: "17 11 * * *"   # todo dia, por volta das 08:17 (horário de Brasília)
+  workflow_dispatch:         # permite rodar na mão: aba Actions → Manter Supabase ativo → Run workflow
+
+permissions:
+  actions: write   # para a rotina se manter ligada (ver último passo)
+  contents: read
+
+jobs:
+  acessar-banco:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: config.js
+          sparse-checkout-cone-mode: false
+
+      - name: Acessar o banco do Supabase
+        run: |
+          URL=$(grep -o 'https://[a-z0-9]*\.supabase\.co' config.js)
+          KEY=$(grep -o 'sb_publishable_[A-Za-z0-9_-]*' config.js)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Não encontrei a URL ou a chave no config.js"; exit 1; fi
+          code=$(curl -s -o resposta.txt -w '%{http_code}' --max-time 60 \
+            "$URL/rest/v1/projects?select=id&limit=1" -H "apikey: $KEY")
+          echo "Resposta do Supabase: HTTP $code"
+          # 2xx ou 4xx: o servidor respondeu, então conta como uso. 5xx ou sem resposta: projeto fora do ar (pausado?).
+          case "$code" in
+            2*|4*) echo "Ok: o Supabase está ativo." ;;
+            *) echo "O Supabase não respondeu. Veja se o projeto foi pausado e clique em Restore project no painel."; exit 1 ;;
+          esac
+
+      - name: Impedir que o GitHub desligue esta rotina
+        # O GitHub desliga rotinas agendadas de repositórios públicos sem atividade por 60 dias.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/manter-supabase-ativo.yml/enable"

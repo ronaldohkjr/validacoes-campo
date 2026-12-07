@@ -25,6 +25,7 @@ O dono e os usuários falam **português do Brasil**. Toda a interface, as mensa
 | `supabase/setup.sql` | Script completo do banco (tabelas, regras de acesso, storage, admins). Pode rodar de novo sem apagar dados. |
 | `supabase/00N_*.sql` | Scripts incrementais para quem já tinha o banco. Cada mudança no banco vira um arquivo novo **e** entra no `setup.sql`. |
 | `supabase/functions/criar-atendente/index.ts` | Função do Supabase (Deno) que cria logins; só aceita administradores. |
+| `.github/workflows/manter-supabase-ativo.yml` | Rotina diária do GitHub que acessa o banco para o Supabase (plano gratuito) não pausar o projeto por falta de uso. Não remova. |
 | `docs/CONFIGURAR.md` | Guia passo a passo para o dono configurar Supabase e GitHub Pages, explicando cada passo. |
 | `README.md` | Visão geral e lista de funcionalidades. Atualize quando acrescentar uma funcionalidade. |
 

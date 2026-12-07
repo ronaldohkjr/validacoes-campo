@@ -213,3 +213,15 @@ O botão **Equipe** aparece só para administradores e permite cadastrar novos a
 Recarregue o app. Ao lado do seu nome aparece o botão **Equipe**: preencha nome, e-mail e senha provisória (o app sugere uma) e clique em **Adicionar atendente**. Depois clique em **Copiar dados de acesso** e envie para a pessoa por WhatsApp ou e-mail.
 
 Para tornar outra pessoa administradora, rode a mesma linha de `insert` com o e-mail dela.
+
+---
+
+## Parte 10: Evitar que o Supabase pause o projeto
+
+No plano gratuito, o Supabase **pausa** o projeto depois de **7 dias sem nenhum acesso**. Os dados não se perdem, mas o portal para de funcionar até alguém clicar em **Restore project** no painel do Supabase.
+
+Para isso não acontecer, o repositório tem uma rotina automática: [`.github/workflows/manter-supabase-ativo.yml`](../.github/workflows/manter-supabase-ativo.yml). Todo dia, por volta das 8h, o GitHub faz um acesso simples ao banco. Ela **não lê dados**: sem login, as regras de acesso devolvem uma lista vazia, mas o acesso já conta como uso.
+
+- **Ver se está funcionando:** no GitHub, aba **Actions → Manter Supabase ativo**. Cada dia aparece uma execução com ✓ verde.
+- **Rodar na hora:** na mesma tela, **Run workflow**.
+- **Se aparecer ✗ vermelho:** o projeto provavelmente foi pausado. Entre no Supabase e clique em **Restore project**. O GitHub também avisa por e-mail quando a rotina falha.

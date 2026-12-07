@@ -60,3 +60,7 @@ Cada projeto é uma linha da tabela `projects` (campo `data`, JSON) no Supabase,
 ## Desenvolvimento com IA
 
 `AGENTS.md` (Codex) e `CLAUDE.md` (Claude) explicam o projeto para quem programa com IA. Os dois têm o mesmo conteúdo e devem ser atualizados juntos.
+
+## Rotina automática
+
+Um agendamento do GitHub (`.github/workflows/manter-supabase-ativo.yml`) acessa o banco todos os dias para o Supabase gratuito não pausar o projeto por falta de uso. Veja `docs/CONFIGURAR.md`, parte 10.
