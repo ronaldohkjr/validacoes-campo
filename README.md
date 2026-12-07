@@ -17,7 +17,7 @@ Para configurar o site e cadastrar pessoas, veja [docs/CONFIGURAR.md](docs/CONFI
 
 - **Jornada** por etapas (Primeiro contato → Visita agendada → Instalação → Homologação → Entrega e treinamento → Acompanhamento em campo → Acompanhamento pós-entrega → Encerrado; o checklist de versões tem etapas próprias), com data de cada mudança. Uma etapa pode ficar **pendente** mesmo com o projeto já mais à frente, e ser concluída depois.
 - **Próximo passo = atividade com data futura**: o mesmo formulário de Registrar atividade; escolhendo uma data à frente (Amanhã, Em 7/15/30 dias ou outra), ela vira o próximo passo e aparece no topo do Histórico. Ao concluir ("Feito — registrar como foi"), você anota como foi e já agenda o seguinte.
-- **Cliente no centro, com várias máquinas**: cada projeto é um cliente; a aba **Máquinas** guarda cada máquina instalada, com dados, situação (aguardando instalação → instalada → homologada → entregue) e checklist próprios. Atividades podem ser ligadas às máquinas. No checklist de versões, são **Unidades de teste**.
+- **Cliente no centro, com várias máquinas**: cada projeto é um cliente; a aba **Máquinas** guarda cada máquina instalada, com dados, situação (aguardando instalação → instalada → homologada → entregue) e checklist próprios. Atividades podem ser ligadas às máquinas. No checklist de versões, a aba se chama **Checklist** e é dividida em **Checklist de bancada** e **Checklist de campo**, cada um com as suas unidades de teste.
 - **Automático**: registrar uma atividade avança a jornada e a situação das máquinas:
   - Agendar próximo passo do tipo Visita (no Primeiro contato) → *Visita agendada*
   - Instalação → conclui a etapa *Instalação* (máquinas marcadas: *Instalada*)
@@ -54,7 +54,7 @@ Cada projeto é uma linha da tabela `projects` (campo `data`, JSON) no Supabase,
 - `etapa`, `etapasHist[]`, `etapasPend[]`: etapa atual, histórico de mudanças e etapas que ficaram pendentes
 - `proximo`: `{texto, tipo: "contato" | "visita" | "tarefa", prazo, criado, autor}` ou `null`
 - `diario[]`: `{data, tipo, texto, autor}`
-- `maquinas[]`: `{fabricante, modelo, ano, serie, produto, versaoSw, versaoHw, situacao, checklist[]}` (no checklist de versões: `{nome, serie, versaoHw, local, situacao, checklist[]}`)
+- `maquinas[]`: `{fabricante, modelo, ano, serie, produto, versaoSw, versaoHw, situacao, checklist[]}` (no checklist de versões: `{nome, serie, versaoHw, local, situacao, etapaTeste: "bancada" | "campo", checklist[]}`)
 - `checklist[]` (de cada máquina): `{grupo, texto, status: "pendente" | "ok" | "falha" | "na", nota}`
 - Tabela `checklist_modelos`: checklists prontos por produto (ex.: IsoView). Um checklist de versões cujo Produto é "Isoview" já cria as unidades com o checklist completo do IsoView.
 
