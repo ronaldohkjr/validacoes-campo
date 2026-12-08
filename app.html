@@ -462,6 +462,8 @@ details.fold[open] > summary { margin-bottom: 10px; }
 .att-file:hover { border-color: var(--accent); }
 .att-file .ext { height: 22px; display: grid; place-items: center; min-width: 30px; }
 .machines { display: flex; flex-direction: column; gap: 8px; }
+.ck-etapa { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.ck-etapa + .ck-etapa { border-top: 1px solid var(--line); padding-top: 14px; }
 .mach { border: 1px solid var(--line); border-radius: 8px; background: var(--raised); min-width: 0; }
 .mach.open { border-color: var(--accent); }
 .mach-h { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 16px; gap: 10px; align-items: center; border: 0; background: transparent; text-align: left; padding: 10px 12px; }
@@ -743,7 +745,21 @@ details.fold[open] > summary { margin-bottom: 10px; }
   const clone = (o) => (o === undefined ? "" : JSON.parse(JSON.stringify(o)));
   const fmtDateTime = (ts) => { try { return new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
 
-  function makeChecklist(tipo) {
+  /* Product checklist templates (table checklist_modelos, only on the Supabase site): a "Checklist de versões"
+     whose Produto contains the template's produto (e.g. "Isoview") uses that list instead of the generic one. */
+  const normTxt = (v) => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+  function modeloDe(p, etapa) {
+    if (!p || p.tipo !== "validacao") return null;
+    const prod = normTxt(p.produto);
+    if (!prod) return null;
+    const ok = state.modelos.filter((md) => md.produto && Array.isArray(md.itens) && md.itens.length && prod.includes(normTxt(md.produto)));
+    // a template made for this stage (bancada/campo) wins; one without stage serves both
+    const et = etapa === "campo" ? "campo" : "bancada";
+    return ok.find((md) => md.etapa === et) || ok.find((md) => !md.etapa) || null;
+  }
+  function makeChecklist(tipo, p, etapa) {
+    const md = modeloDe(p, etapa);
+    if (md) return md.itens.map((i) => ({ id: rid(), grupo: i.g || "Geral", texto: i.t || "", status: "pendente", nota: "" }));
     const out = [];
     const t = TEMPLATES[tipo] || {};
     Object.keys(t).forEach((g) => t[g].forEach((txt) => out.push({ id: rid(), grupo: g, texto: txt, status: "pendente", nota: "" })));
@@ -757,13 +773,16 @@ details.fold[open] > summary { margin-bottom: 10px; }
       fields: [{ k: "fazenda", l: "Fazenda / unidade" }, { k: "fabricante", l: "Fabricante" }, { k: "modelo", l: "Modelo" }, { k: "ano", l: "Ano", mono: true }, { k: "serie", l: "Nº de série / chassi", mono: true }, { k: "produto", l: "Nosso produto / kit" }, { k: "versaoSw", l: "Versão de software", mono: true }, { k: "versaoHw", l: "Revisão de hardware", mono: true }, { k: "obs", l: "Observações", t: "area", wide: true }],
     },
     validacao: {
-      nome: "Unidades de teste", um: "unidade", ums: "unidades", add: "+ Adicionar unidade",
+      nome: "Checklist", um: "unidade", ums: "unidades", add: "+ Adicionar unidade",
       sit: [{ v: "aguardando", l: "Aguardando teste", lp: "aguardando teste" }, { v: "testando", l: "Em teste", lp: "em teste" }, { v: "aprovada", l: "Aprovada", lp: "aprovadas" }, { v: "reprovada", l: "Reprovada", lp: "reprovadas" }],
       fields: [{ k: "nome", l: "Identificação" }, { k: "serie", l: "Nº de série", mono: true }, { k: "versaoHw", l: "Revisão de hardware", mono: true }, { k: "local", l: "Máquina / local do teste" }, { k: "obs", l: "Observações", t: "area", wide: true }],
     },
   };
   const SIT_CLS = { aguardando: "st-planejado", instalada: "st-agendado", testando: "st-agendado", homologada: "st-andamento", entregue: "st-aprovado", aprovada: "st-aprovado", problema: "st-reprovado", reprovada: "st-reprovado" };
   const machCfg = (p) => MACH[p.tipo] || MACH.homologacao;
+  /* Checklist de versões: each test unit belongs to the bench or the field checklist (field etapaTeste; old units = bench) */
+  const ETAPAS_TESTE = [{ v: "bancada", l: "Checklist de bancada", hint: "Testes em bancada ou simulador, antes de ir para o campo." }, { v: "campo", l: "Checklist de campo", hint: "Testes na máquina, em operação real." }];
+  const etapaTeste = (m) => (m && m.etapaTeste === "campo" ? "campo" : "bancada");
   function legacySit(p) {
     if (p.tipo !== "homologacao") return "testando";
     const i = JORNADA.homologacao.findIndex((s) => s.k === (p.etapa || "contato"));
@@ -979,6 +998,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     draft: null,
     team: null,
     isAdmin: false,
+    modelos: [],
     openMachine: null,
     mDelAsk: null,
     att: [],
@@ -1531,7 +1551,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     return `${c.total ? `<div class="prog">
         <div class="bar" aria-hidden="true"><i class="c-ok" style="width:${w(c.ok)}"></i><i class="c-fail" style="width:${w(c.falha)}"></i><i class="c-na" style="width:${w(c.na)}"></i></div>
         <div class="legend"><span><i class="dot c-ok"></i>OK <b>${c.ok}</b></span><span><i class="dot c-fail"></i>Falha <b>${c.falha}</b></span><span><i class="dot c-na"></i>N.A. <b>${c.na}</b></span><span><i class="dot c-pend"></i>Pendente <b>${c.pendente}</b></span></div>
-      </div>` : `<div><button class="btn sm" data-action="ck-template" data-mid="${mid}">Usar checklist padrão</button></div>`}
+      </div>` : `<div><button class="btn sm" data-action="ck-template" data-mid="${mid}">${modeloDe(p, etapaTeste(m)) ? "Usar checklist " + esc(modeloDe(p, etapaTeste(m)).nome) : "Usar checklist padrão"}</button></div>`}
       <div>${ck}</div>
       <div class="add-row">
         <input class="field-in" id="ck-new" data-mid="${mid}" placeholder="Novo item de teste…" aria-label="Novo item de teste">
@@ -1547,7 +1567,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
   function tabMaquinas(p) {
     const cfg = machCfg(p);
     const ms = machinesOf(p);
-    const list = ms.map((m, i) => {
+    const card = (m, i, num) => {
       const open = state.openMachine === m.id;
       const c = countList(m.checklist);
       const sub = (p.tipo === "homologacao" ? [mval(p, m, "fazenda"), m.serie && "Série " + m.serie, m.produto, m.versaoSw && "SW " + m.versaoSw] : [m.serie && "Série " + m.serie, m.versaoHw && "HW " + m.versaoHw, m.local]).filter(Boolean).join(" · ");
@@ -1566,6 +1586,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
         body = `<div class="mach-b">
           <div class="mach-row">
             <label for="ms-${esc(m.id)}">Situação<select class="field-in" id="ms-${esc(m.id)}" data-msit="1" data-mid="${esc(m.id)}">${cfg.sit.map((x) => `<option value="${x.v}" ${m.situacao === x.v ? "selected" : ""}>${x.l}</option>`).join("")}</select></label>
+            ${p.tipo === "validacao" ? `<label for="me-${esc(m.id)}">Checklist<select class="field-in" id="me-${esc(m.id)}" data-metapa="1" data-mid="${esc(m.id)}">${ETAPAS_TESTE.map((x) => `<option value="${x.v}" ${etapaTeste(m) === x.v ? "selected" : ""}>${x.v === "campo" ? "Campo" : "Bancada"}</option>`).join("")}</select></label>` : ""}
             <button class="btn sm" data-action="reg-open" data-mid="${esc(m.id)}">+ Registrar atividade nesta ${cfg.um}</button>
             <span class="spacer"></span>
             <button class="btn sm ghost danger" data-action="m-del-ask" data-mid="${esc(m.id)}">Remover ${cfg.um}</button>
@@ -1582,7 +1603,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
       }
       return `<div class="mach ${open ? "open" : ""}">
         <button class="mach-h" data-action="m-toggle" data-mid="${esc(m.id)}" aria-expanded="${open}">
-          <span class="mach-n mono">${i + 1}</span>
+          <span class="mach-n mono">${num}</span>
           <span class="mach-t"><b>${esc(machineLabel(p, m, i))}</b><span>${esc(sub || "Abrir para ver dados e checklist")}</span></span>
           <span class="mach-s">
             <span class="pill ${SIT_CLS[m.situacao] || "st-planejado"}">${esc(sitLabel(p, m.situacao))}</span>
@@ -1591,7 +1612,17 @@ details.fold[open] > summary { margin-bottom: 10px; }
           </span>
           <span class="chev" aria-hidden="true">${open ? "▾" : "▸"}</span>
         </button>${body}</div>`;
-    }).join("");
+    };
+    if (p.tipo === "validacao") {
+      return `<p class="hint">Separe os testes em bancada e em campo. Cada unidade tem situação e checklist próprios.</p>` + ETAPAS_TESTE.map((et) => {
+        const itens = ms.map((m, i) => ({ m, i })).filter((x) => etapaTeste(x.m) === et.v);
+        return `<section class="ck-etapa">
+          <div class="hist-head"><div><div class="sec-sub">${et.l}</div><p class="hint">${et.hint}</p></div><button class="btn primary" data-action="m-add" data-etapa="${et.v}">${cfg.add}</button></div>
+          ${itens.length ? `<div class="machines">${itens.map((x, k) => card(x.m, x.i, k + 1)).join("")}</div>` : `<p class="hint">Nenhuma unidade no ${et.l.toLowerCase()}.</p>`}
+        </section>`;
+      }).join("");
+    }
+    const list = ms.map((m, i) => card(m, i, i + 1)).join("");
     return `<div class="hist-head"><p class="hint">${p.tipo === "homologacao" ? "Cada máquina instalada neste cliente, com situação e checklist próprios." : "Cada unidade em teste, com situação e checklist próprios."}</p><button class="btn primary" data-action="m-add">${cfg.add}</button></div>
       ${ms.length ? `<div class="machines">${list}</div>` : `<div class="box next-empty"><strong>Nenhuma ${cfg.um} cadastrada</strong><p class="hint">${p.tipo === "homologacao" ? "Adicione cada máquina que vai receber nossos produtos neste cliente." : "Adicione cada unidade que está sendo testada."}</p><div><button class="btn primary" data-action="m-add">${cfg.add}</button></div></div>`}`;
   }
@@ -1680,7 +1711,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     </section>
     <section class="side-box">
       <div class="side-h">${esc(machCfg(p).nome)}</div>
-      ${machinesOf(p).length ? `<ul class="side-m">${machinesOf(p).map((m, i) => `<li><button class="link-row" data-action="m-goto" data-mid="${esc(m.id)}"><span>${esc(machineLabel(p, m, i))}</span><span class="pill ${SIT_CLS[m.situacao] || "st-planejado"}">${esc(sitLabel(p, m.situacao))}</span></button></li>`).join("")}</ul>` : `<p class="hint">Nenhuma ${machCfg(p).um} cadastrada.</p>`}
+      ${machinesOf(p).length ? `<ul class="side-m">${machinesOf(p).map((m, i) => `<li><button class="link-row" data-action="m-goto" data-mid="${esc(m.id)}"><span>${p.tipo === "validacao" ? (etapaTeste(m) === "campo" ? "Campo · " : "Bancada · ") : ""}${esc(machineLabel(p, m, i))}</span><span class="pill ${SIT_CLS[m.situacao] || "st-planejado"}">${esc(sitLabel(p, m.situacao))}</span></button></li>`).join("")}</ul>` : `<p class="hint">Nenhuma ${machCfg(p).um} cadastrada.</p>`}
       <button class="link" data-action="m-add">${machCfg(p).add}</button>
     </section>`;
   }
@@ -2320,7 +2351,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
         changed(id, ["maquinas"], { detail: true });
         if (it.status === "falha" && !it.nota) setTimeout(() => { const n = document.getElementById("nt-" + it.id); n && n.focus(); }, 0);
       } else if (a === "ck-del") { m.checklist = (m.checklist || []).filter((x) => x.id !== b.dataset.item); changed(id, ["maquinas"], { detail: true }); }
-      else if (a === "ck-template") { m.checklist = makeChecklist(p.tipo); changed(id, ["maquinas"], { detail: true }); }
+      else if (a === "ck-template") { m.checklist = makeChecklist(p.tipo, p, etapaTeste(m)); changed(id, ["maquinas"], { detail: true }); }
       else addItem(p, id, m);
       return;
     }
@@ -2335,9 +2366,10 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (a === "m-goto") { state.tab = "maquinas"; state.openMachine = b.dataset.mid; renderDetail(); const el = document.querySelector(".mach.open"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
     if (a === "m-add") {
       const ms = ensureMachines(p);
-      const m = { id: rid(), situacao: "aguardando", checklist: makeChecklist(p.tipo), criado: todayISO() };
+      const etapaNova = b.dataset.etapa === "campo" ? "campo" : "bancada";
+      const m = { id: rid(), situacao: "aguardando", checklist: makeChecklist(p.tipo, p, etapaNova), criado: todayISO() };
       if (p.tipo === "homologacao") { const last = ms[ms.length - 1]; const farm = last ? mval(p, last, "fazenda") : (p.fazenda || ""); if (farm) m.fazenda = farm; }
-      if (p.tipo === "validacao") m.nome = `Unidade ${ms.length + 1}`;
+      if (p.tipo === "validacao") { m.nome = `Unidade ${ms.length + 1}`; m.etapaTeste = etapaNova; }
       ms.push(m);
       state.tab = "maquinas"; state.openMachine = m.id;
       changed(id, ["maquinas"], { detail: true, now: true });
@@ -2447,6 +2479,12 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (t.id === "f-status") { state.filter.status = t.value; renderList(); return; }
     const id = state.selectedId; const p = id && state.projects.get(id);
     if (!p) return;
+    if (t.dataset.metapa) {
+      const m = getMachine(p, t.dataset.mid); if (!m) return;
+      m.etapaTeste = t.value === "campo" ? "campo" : "bancada";
+      changed(id, ["maquinas"], { detail: true, now: true });
+      return;
+    }
     if (t.dataset.msit) {
       const m = getMachine(p, t.dataset.mid); if (!m) return;
       m.situacao = t.value;
@@ -2653,6 +2691,11 @@ details.fold[open] > summary { margin-bottom: 10px; }
       state.isAdmin = !!adm;
     } catch (e) { state.isAdmin = false; }
     $("#teamBtn").hidden = !state.isAdmin;
+    try {
+      const { data: mds, error: mdErr } = await sbClient.from("checklist_modelos").select("id,nome,produto,etapa,itens");
+      if (mdErr) console.warn("Modelos de checklist indisponíveis (rode supabase/005_modelos_checklist.sql):", mdErr.message);
+      state.modelos = mds || [];
+    } catch (e) { state.modelos = []; }
     sbClient.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") location.reload(); });
     store = supaStore(sbClient, uid);
     store.subscribe(onSnapshot);
