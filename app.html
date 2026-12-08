@@ -199,6 +199,7 @@ button.stat:hover { background: var(--raised); }
 /* New project form */
 .newform { padding: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--raised); max-width: 560px; }
 .newform label { font-size: 12px; color: var(--muted); }
+.nf-prod { display: flex; flex-direction: column; gap: 8px; }
 
 /* Detail */
 .detail { padding: 18px 20px 22px; display: flex; flex-direction: column; gap: 24px; }
@@ -594,6 +595,11 @@ details.fold[open] > summary { margin-bottom: 10px; }
           <button type="button" data-action="nf-tipo" data-v="homologacao" aria-pressed="true">Homologação em cliente</button>
           <button type="button" data-action="nf-tipo" data-v="validacao" aria-pressed="false">Checklist de versões</button>
         </div>
+        <div class="nf-prod" id="nf-prod-wrap" hidden>
+          <label for="nf-produto">Produto</label>
+          <select class="field-in" id="nf-produto"></select>
+          <p class="hint">Cada produto tem o seu checklist de bancada e de campo.</p>
+        </div>
         <label for="nf-titulo">Nome do projeto</label>
         <input class="field-in" id="nf-titulo" placeholder="Ex.: Piloto automático — Fazenda Boa Vista">
         <div class="row2">
@@ -697,7 +703,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
       { k: "obs", l: "Observações gerais", t: "area", wide: true },
     ],
     validacao: [
-      { k: "produto", l: "Produto" },
+      { k: "produto", l: "Produto", t: "produto" },
       { k: "versaoSw", l: "Versão em teste (SW/FW)", mono: true },
       { k: "versaoAnterior", l: "Versão anterior (base)", mono: true },
       { k: "versaoHw", l: "Revisão de hardware", mono: true },
@@ -711,6 +717,13 @@ details.fold[open] > summary { margin-bottom: 10px; }
     ],
   };
 
+  /* Products of the "Checklist de versões": each one has its own bench and field checklist (table checklist_modelos) */
+  const PRODUTOS = ["Isoview", "agroNave", "Sprayer", "Spreader"];
+  const produtoOpts = (cur) => {
+    const list = PRODUTOS.slice();
+    if (cur && !list.some((x) => normTxt(x) === normTxt(cur))) list.push(cur);
+    return `<option value="" ${cur ? "" : "selected"}>Selecione o produto…</option>` + list.map((x) => `<option value="${esc(x)}" ${cur && normTxt(x) === normTxt(cur) ? "selected" : ""}>${esc(x)}</option>`).join("");
+  };
   const TEMPLATES = {
     homologacao: {
       "Pré-instalação": ["Conferir kit e números de série dos componentes", "Verificar compatibilidade da máquina (modelo, ano, ISOBUS)", "Fotos da máquina antes da instalação"],
@@ -745,9 +758,15 @@ details.fold[open] > summary { margin-bottom: 10px; }
   const clone = (o) => (o === undefined ? "" : JSON.parse(JSON.stringify(o)));
   const fmtDateTime = (ts) => { try { return new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
 
+  function syncNewForm(reset) {
+    document.querySelectorAll('[data-action="nf-tipo"]').forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === state.newTipo)));
+    const sel = $("#nf-produto");
+    if (sel && (reset || !sel.options.length)) sel.innerHTML = produtoOpts("");
+    const w = $("#nf-prod-wrap"); if (w) w.hidden = state.newTipo !== "validacao";
+  }
   /* Product checklist templates (table checklist_modelos, only on the Supabase site): a "Checklist de versões"
      whose Produto contains the template's produto (e.g. "Isoview") uses that list instead of the generic one. */
-  const normTxt = (v) => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+  const normTxt = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
   function modeloDe(p, etapa) {
     if (!p || p.tipo !== "validacao") return null;
     const prod = normTxt(p.produto);
@@ -910,7 +929,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
   const isImgType = (t) => /^image\/(jpeg|png|webp|heic|heif)$/i.test(t || "");
   const fmtSize = (n) => n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
   const extOf = (name) => { const m = /\.([a-z0-9]{1,5})$/i.exec(name || ""); return m ? m[1].toUpperCase() : "ARQ"; };
-  const safeName = (name) => (name || "arquivo").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
+  const safeName = (name) => (name || "arquivo").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
   function fileSrc(ref) { if (!ref) return ""; if (ref.startsWith("data:")) return ref; return coverCache[ref] || ""; }
   function attHtml(list) {
     if (!list || !list.length) return "";
@@ -1634,6 +1653,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
       const v = raw == null ? "" : raw;
       const idf = "fd-" + f.k;
       if (f.t === "area") return `<label class="wide" for="${idf}">${f.l}<textarea class="field-in" id="${idf}" data-field="${f.k}">${esc(v)}</textarea></label>`;
+      if (f.t === "produto") return `<label for="${idf}">${f.l}<select class="field-in" id="${idf}" data-field="${f.k}" data-draft="dados">${produtoOpts(v)}</select></label>`;
       return `<label for="${idf}">${f.l}<input class="field-in ${f.mono ? "mono" : ""}" id="${idf}" data-field="${f.k}" data-draft="dados" type="${f.t === "date" ? "date" : f.t === "number" ? "number" : "text"}" value="${esc(v)}"></label>`;
     }).join("");
     return `<div class="grid">${fields.replace(/data-field="([^"]+)">/g, 'data-field="$1" data-draft="dados">')}</div>${saveBar(state.selectedId, "dados")}`;
@@ -2246,11 +2266,13 @@ details.fold[open] > summary { margin-bottom: 10px; }
     if (a === "reg-tipo") { captureRegister(); state.reg.tipo = b.dataset.v; if (state.reg.textoAuto) { const pp = state.projects.get(state.selectedId); const tt = $("#reg-text"); if (pp && tt) { tt.value = defaultNextText(pp, b.dataset.v); state.reg.texto = tt.value; } } b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); const tp = REG_TIPOS.find((x) => x.v === b.dataset.v); const t = $("#reg-text"); if (t && tp) t.placeholder = tp.ph; return; }
     if (a === "reg-day") { captureRegister(); state.reg.data = b.dataset.v; renderRegister(); return; }
     if (a === "reg-save") { saveRegister(); return; }
-    if (a === "new") { state.view = "projetos"; renderView(); $("#newform").hidden = false; $("#app").classList.remove("show-detail"); setTimeout(() => $("#nf-titulo").focus(), 0); return; }
-    if (a === "nf-tipo") { state.newTipo = b.dataset.v; document.querySelectorAll('[data-action="nf-tipo"]').forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === state.newTipo))); return; }
+    if (a === "new") { state.view = "projetos"; renderView(); syncNewForm(true); $("#newform").hidden = false; $("#app").classList.remove("show-detail"); setTimeout(() => $("#nf-titulo").focus(), 0); return; }
+    if (a === "nf-tipo") { state.newTipo = b.dataset.v; syncNewForm(false); return; }
     if (a === "nf-cancel") { $("#newform").hidden = true; return; }
     if (a === "nf-create") {
       if (!store) { toast("Ainda conectando ao armazenamento…"); return; }
+      const produto = state.newTipo === "validacao" ? $("#nf-produto").value : "";
+      if (state.newTipo === "validacao" && !produto) { toast("Escolha o produto do checklist."); $("#nf-produto").focus(); return; }
       const titulo = $("#nf-titulo").value.trim() || (state.newTipo === "homologacao" ? "Nova homologação" : "Novo checklist de versão");
       const nid = store.newId();
       const first = JORNADA[state.newTipo][0].k;
@@ -2260,6 +2282,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
         checklist: [], maquinas: [],
         diario: [{ id: rid(), data: todayISO(), tipo: "etapa", texto: "Projeto criado", autor: state.myId || "", auto: true }],
         proximo: null, created: Date.now(), updated: Date.now(), createdBy: state.myId || "",
+        ...(produto ? { produto } : {}),
       });
       saver(nid).isNew = true;
       $("#newform").hidden = true; $("#nf-titulo").value = "";
@@ -2493,7 +2516,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
       changed(id, ["maquinas", "diario"], { detail: true, now: true });
       return;
     }
-    if (t.tagName === "SELECT" && t.dataset.field) { p[t.dataset.field] = t.value; changed(id, [t.dataset.field], { now: true, detail: !!t.dataset.rerender }); return; }
+    if (t.tagName === "SELECT" && t.dataset.field && !t.dataset.draft) { p[t.dataset.field] = t.value; changed(id, [t.dataset.field], { now: true, detail: !!t.dataset.rerender }); return; }
     if (t.id === "next-date" && p.proximo && t.value) {
       p.proximo = Object.assign({}, p.proximo, { prazo: t.value });
       changed(id, ["proximo"], { now: true, detail: true });
