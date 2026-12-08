@@ -239,6 +239,6 @@ O app pode criar as unidades de teste já com o checklist completo de um produto
 (No projeto atual da equipe isso já foi feito, e o modelo **IsoView** já está gravado.)
 
 ### 11.2 Como funciona
-- Num **Checklist de versões** com o campo **Produto** = "Isoview", toda unidade nova já vem com o checklist do IsoView, e o botão da unidade sem checklist vira **Usar checklist IsoView**.
+- Num **Checklist de versões** com o campo **Produto** = "Isoview", toda unidade nova já vem com o checklist do IsoView: no **Checklist de bancada**, o completo; no **Checklist de campo**, só os testes que precisam de máquina e equipamento reais. O botão da unidade sem checklist vira **Usar checklist IsoView** ou **Usar checklist IsoView de campo**.
 - Projetos de outros produtos continuam com a lista genérica.
 

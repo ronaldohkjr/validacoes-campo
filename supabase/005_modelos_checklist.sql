@@ -1,7 +1,7 @@
 -- Validações de Campo: modelos de checklist por produto (ex.: IsoView).
 -- Supabase → SQL Editor → New query → cole este arquivo → Run. Pode rodar de novo sem problema.
 -- Ao criar uma unidade de teste num "Checklist de versões", o app usa o modelo cujo produto
--- aparece no campo Produto do projeto; sem modelo, usa a lista genérica.
+-- aparece no campo Produto do projeto e cuja etapa (bancada/campo) é a da unidade; sem modelo, usa a lista genérica.
 create table if not exists public.checklist_modelos (
   id text primary key,
   nome text not null,
@@ -10,6 +10,8 @@ create table if not exists public.checklist_modelos (
   updated_at timestamptz not null default now(),
   updated_by uuid references auth.users(id) on delete set null
 );
+-- etapa: 'bancada', 'campo' ou vazio (serve para os dois).
+alter table public.checklist_modelos add column if not exists etapa text not null default '';
 alter table public.checklist_modelos enable row level security;
 drop policy if exists "equipe le modelos" on public.checklist_modelos;
 drop policy if exists "admins criam modelos" on public.checklist_modelos;
