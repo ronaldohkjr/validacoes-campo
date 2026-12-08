@@ -327,6 +327,9 @@ fieldset.d-head2 { display: flex; flex-direction: column; gap: 8px; }
 .group-h { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 8px 0 4px; font-weight: 600; }
 .ck { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 10px; align-items: center; padding: 7px 0; border-top: 1px dashed var(--line); }
 .ck .txt { min-width: 0; }
+.ck-tit { padding: 12px 0 4px; border-top: 1px dashed var(--line); font-size: 13px; font-weight: 600; color: var(--muted); }
+.ck-tit .tit-fail { color: var(--fail); }
+.ck-tit .tit-nota { font-weight: 400; margin-top: 2px; }
 .ck.s-ok .txt { color: var(--muted); }
 .ck.s-fail .txt { color: var(--fail); font-weight: 500; }
 .tri { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
@@ -778,7 +781,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
   }
   function makeChecklist(tipo, p, etapa) {
     const md = modeloDe(p, etapa);
-    if (md) return md.itens.map((i) => ({ id: rid(), grupo: i.g || "Geral", texto: i.t || "", status: "pendente", nota: "" }));
+    if (md) return md.itens.map((i) => Object.assign({ id: rid(), grupo: i.g || "Geral", texto: i.t || "", status: "pendente", nota: "" }, i.h ? { titulo: true } : {}));
     const out = [];
     const t = TEMPLATES[tipo] || {};
     Object.keys(t).forEach((g) => t[g].forEach((txt) => out.push({ id: rid(), grupo: g, texto: txt, status: "pendente", nota: "" })));
@@ -838,7 +841,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
   }
   function countList(list) {
     const c = { ok: 0, falha: 0, na: 0, pendente: 0, total: 0 };
-    (list || []).forEach((i) => { c[i.status] = (c[i.status] || 0) + 1; c.total++; });
+    (list || []).forEach((i) => { if (i.titulo && i.status !== "falha") return; c[i.status] = (c[i.status] || 0) + 1; c.total++; });
     return c;
   }
   function counts(p) { return countList([].concat(...machinesOf(p).map((m) => m.checklist || []))); }
@@ -1557,6 +1560,7 @@ details.fold[open] > summary { margin-bottom: 10px; }
     (m.checklist || []).forEach((it) => { const g = it.grupo || "Geral"; if (!byGroup[g]) { byGroup[g] = []; groups.push(g); } byGroup[g].push(it); });
     const mid = esc(m.id);
     const ck = groups.map((g) => `<div class="group"><div class="group-h">${esc(g)}</div>${byGroup[g].map((it) => {
+      if (it.titulo) return `<div class="ck-tit">${esc(it.texto)}${it.status === "falha" ? ` <span class="tit-fail">Falha</span>` : ""}${it.nota ? `<div class="tit-nota">${esc(it.nota)}</div>` : ""}</div>`;
       const showNote = state.openNotes.has(it.id) || it.nota || it.status === "falha";
       const b = (v, l, cls) => `<button data-action="ck-set" data-mid="${mid}" data-item="${esc(it.id)}" data-v="${v}" class="${it.status === v ? cls : ""}" aria-pressed="${it.status === v}">${l}</button>`;
       return `<div class="ck s-${it.status === "falha" ? "fail" : it.status}">

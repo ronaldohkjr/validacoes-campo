@@ -55,7 +55,7 @@ Cada projeto é uma linha da tabela `projects` (campo `data`, JSON) no Supabase,
 - `proximo`: `{texto, tipo: "contato" | "visita" | "tarefa", prazo, criado, autor}` ou `null`
 - `diario[]`: `{data, tipo, texto, autor}`
 - `maquinas[]`: `{fabricante, modelo, ano, serie, produto, versaoSw, versaoHw, situacao, checklist[]}` (no checklist de versões: `{nome, serie, versaoHw, local, situacao, etapaTeste: "bancada" | "campo", checklist[]}`)
-- `checklist[]` (de cada máquina): `{grupo, texto, status: "pendente" | "ok" | "falha" | "na", nota}`
+- `checklist[]` (de cada máquina): `{grupo, texto, status: "pendente" | "ok" | "falha" | "na", nota, titulo?}`; `titulo: true` é só um separador, sem resultado e fora das contagens
 - Produtos do checklist de versões: Isoview, agroNave, Sprayer e Spreader, escolhidos ao criar o projeto. Cada um tem o seu checklist de bancada e de campo; enquanto um produto não tiver modelo próprio, usa a lista genérica.
 - Tabela `checklist_modelos`: checklists prontos por produto (ex.: IsoView). Um checklist de versões cujo Produto é "Isoview" já cria as unidades com o checklist do IsoView: completo na bancada e, no campo, só o que precisa de máquina e equipamento reais.
 
